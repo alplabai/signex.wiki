@@ -1,0 +1,1 @@
+Signex v0.7.0 · [Apache-2.0](https://github.com/alplabai/signex/blob/main/LICENSE) · [Issues](https://github.com/alplabai/signex/issues) · [Discussions](https://github.com/alplabai/signex/discussions) · [Website](https://signex.dev)
