@@ -5,8 +5,10 @@ in Rust. This wiki is the user guide — if you're looking for API docs or
 contributor onboarding, see [CONTRIBUTING](https://github.com/alplabai/signex/blob/main/CONTRIBUTING.md)
 in the main repo.
 
-**Current version:** v0.7.0 (released 2026-04-22) — schematic editor with ERC
-validation, project-wide annotation, and multi-window editing. See
+**Current version:** v0.8.0 (released 2026-04-27) — adds the full PDF / BOM /
+netlist output pipeline, multi-project workspaces, Altium-style dirty
+tracking, the new `TabPill` chrome, hierarchical-sheet rendering parity, and
+KiCad-parity field autoplace on top of the v0.7.0 schematic editor. See
 [Roadmap](Roadmap) for what's coming next.
 
 ---

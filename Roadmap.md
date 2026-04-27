@@ -20,13 +20,14 @@ This page is the forward-looking view.
 | v0.5.0 | Schematic Editor — selection, wire, undo/redo, save | ✅ |
 | v0.6.0 | Full Editor — drag-move, properties, placement tools, Active Bar | ✅ |
 | v0.7.0 | Validation + Multi-Window — ERC, annotation, pin matrix, undockable tabs | ✅ |
+| v0.7.1 | macOS Apple-Silicon ad-hoc codesign hotfix (#49) | ✅ |
+| v0.8.0 | Output — PDF, BOM, netlist, multi-project workspaces, dirty tracking, hierarchical-sheet polish, TabPill chrome | ✅ |
 
 ## Schematic phase — next
 
 | Version | Theme | Status |
 |---|---|---|
-| **v0.8.0** | **Output** — PDF export, BOM (CSV/HTML/Excel), netlist | **In Progress** |
-| v0.9.0 | Library & Polish — symbol/footprint editor, installers, shortcut customisation | |
+| **v0.9.0** | **Library & Polish** — symbol/footprint editor, installers, shortcut customisation | **In Progress** |
 | **v1.0.0** | **Community Preview** — schematic-only early access | |
 
 ## Schematic polish (post-1.0)
@@ -91,9 +92,10 @@ This page is the forward-looking view.
 
 ## Current focus
 
-As of v0.7.0, attention is on **v0.8 Output Generation** — PDF
-export, BOM export (CSV/TSV/HTML/Excel), and netlist export. That's
-the last deliverable before v0.9 polish and the **v1.0 Community
+As of v0.8.0, attention is on **v0.9 Library & Polish** — Altium DBLib-style
+component libraries with TSV-row components, standalone `.snxsym` /
+`.snxfpt` primitive editor tabs, and matching installer / shortcut
+polish. That's the last deliverable before the **v1.0 Community
 Preview** release.
 
 See [the active issues](https://github.com/alplabai/signex/issues) for
