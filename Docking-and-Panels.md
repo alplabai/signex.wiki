@@ -1,8 +1,8 @@
 # Docking and Panels
 
 Signex uses a custom **DockArea** layout — three panel regions around
-the canvas plus floating/undocked panels. Every panel is draggable,
-tab-able, collapsible, and can become its own OS window.
+the canvas, plus floating panels and panels promoted to their own OS
+window.
 
 ## The three dock regions
 
@@ -19,116 +19,153 @@ tab-able, collapsible, and can become its own OS window.
 └──────────────────────────────────────────────┘
 ```
 
-- **Left** — traditionally used for the project/hierarchy tree,
-  component libraries
-- **Right** — Properties panel, Selection Filter
-- **Bottom** — Messages panel (ERC results), status output
-
-Regions can hold multiple panels as **tabs** — click a tab name to
+Each region holds multiple panels as **tabs** — click a tab name to
 switch.
 
-## Docked panels shipped today
+## Default layout
 
-| Panel | Default location | Purpose |
+On a fresh install:
+
+| Region | Panels |
+|---|---|
+| **Left** | Projects, Components, Library, Signal |
+| **Right** | Properties, Messages |
+| **Bottom** | ERC |
+
+## Available panels
+
+The full panel set. Some only appear once a document of the right kind
+is open:
+
+| Panel | Purpose | Requires |
 |---|---|---|
-| **Project** | Left | Sheet hierarchy, open files, recent |
-| **Libraries** | Left | KiCad symbol library tree |
-| **Properties** | Right | Context-aware property editor for the selection |
-| **Selection Filter** | Right | Toggle selectability of object types |
-| **Messages** | Bottom | ERC output, info / warning / error pips |
-| **Hierarchy** | Left | Project-wide sheet tree |
+| **Projects** | Project tree, sheets, open files | — |
+| **Components** | Component browser — Project / Installed / Global mounts | — |
+| **Library** | Open `.snxlib` libraries and drill into their components | — |
+| **Navigator** | Project-wide sheet / hierarchy tree | Schematic |
+| **Properties** | Context-aware property editor for the selection | Schematic |
+| **ERC** | Electrical Rules Check results | Schematic |
+| **Messages** | Info / warning / error output | — |
+| **SCH Library** | Symbols inside the active `.snxsym` container | — |
+| **Footprint Library** | Every `.snxfpt` beside the open footprint | — |
+| **History** | Per-file git history for the active tab (last 50 commits) | — |
+| **Filter** † | Selection filter | Schematic |
+| **SCH Filter** † | Schematic object filter | Schematic |
+| **SCH List** † | Schematic object list inspector | Schematic |
+| **Signal** † | Signal / design review | Schematic |
+| **DRC** † | Design Rule Check results | Schematic |
+| **BOM Studio** † | Bill-of-materials management | Schematic |
+| **Favorites** † | Favorite components and snippets | — |
+| **Snippets** † | Reusable schematic snippets | Schematic |
+| **Layer Stack** † | PCB layer stackup | PCB |
+| **Net Classes** † | Net class definitions | PCB |
+| **Variants** † | Design variant management | Schematic |
+| **Output Jobs** † | Manufacturing output config | Schematic |
+| **To-Do** † | Task and issue tracking | — |
+| **Wiki** † | Project documentation wiki | — |
 
-## Dragging a panel
+**† Placeholder.** These panels mount and dock like any other, but their
+body is currently a title and a one-line description — the feature behind
+them isn't built yet. They are listed here because they appear in the
+Panels popup, not because they do anything. The ten unmarked panels above
+are the working set.
 
-**Drag a panel's header** to move it. While dragging:
+Panels gated on a document kind are simply hidden from the panel list
+until that document type is open.
 
-- Drop zones light up in each dock region (a translucent overlay
-  shows where the panel would land)
-- Drop on a region → the panel joins that region as a new tab
-- Drop on an empty area of the window → the panel floats as an
-  overlay
-- Drop **outside the window** → the panel becomes a real OS window
-  (see [Multi-window Editing](Multi-window-Editing))
+## Opening and re-opening panels
 
-## Collapsing a panel
+**The Panels button** — bottom-right of the status bar. Opens a popup
+listing every currently-available panel, with a **✓** against the ones
+already open somewhere (docked, floating, or in a detached window).
+Clicking an entry mounts that panel in the **right** region.
 
-Each dock region has a **collapse toggle** (small arrow at the region
-boundary). Clicking it slides the region away, leaving only a
-1-line-tall spine with the region's panel titles visible — click a
-title to expand that panel.
+**The View menu** carries direct entries for seven panels: Projects,
+Components, Navigator, Properties, ERC, Messages, Signal. Each opens into
+a fixed region — Projects and Components on the left, Navigator and
+Properties on the right, ERC, Messages and Signal at the bottom.
 
-Collapsing gives you more canvas space while keeping panels one click
-away.
+**The command palette** (`Ctrl+Shift+P` in both built-in profiles) carries
+an **Open Panel: <name>** command for every panel.
 
 ## Resizing dock regions
 
-Drag the **region divider** (the thin strip between the canvas and a
-dock region) to resize. Minimum region width is ~120 px so the
-contents stay readable; maximum is ~50% of the window's major axis.
+Drag the divider between the canvas and a dock region:
 
-## Tab drag-reorder
+| Region | Default | Range |
+|---|---|---|
+| Left | 240 px | 100–500 px |
+| Right | 220 px | 100–500 px |
+| Bottom | 120 px | 60–400 px |
 
-Within a region, drag a tab name left/right to reorder tabs. Visual
-feedback (translucent preview + insertion line) shows where the tab
-will land.
+## Collapsing a region
+
+Each region has a **collapse toggle** in its title bar. Collapsing slides
+the region away, leaving a narrow **rail** of panel titles — click a title
+to expand the region again with that panel active. More canvas, panels
+still one click away.
+
+The left and right rails render their titles rotated vertically, above an
+expand arrow. The bottom rail is a thin horizontal strip of titles.
 
 ## Floating panels
 
-An undocked-but-not-windowed panel is a **floating panel**. It sits on
-top of the canvas:
+Drag a panel's tab out of its region to **undock** it into a floating
+panel — an overlay that sits on top of the canvas. From there:
 
-- Drag its header to reposition
-- Click the × in its header to close
-- Click the ⇱ to re-dock to the last region it came from
-- Right-click header → **Detach** to promote it to its own OS window
+- Drag its title bar to reposition it
+- Drop it over a dock region — or against the window's left, right, or
+  bottom edge — to dock it there
+- Its title-bar **✕** re-docks it to the **right** region
+- Drag it past the edge of the main window to promote it to a real OS
+  window
 
-## Close and re-open
+## Detached panel windows
 
-Closing a panel removes it from the dock. Re-open via:
+A detached panel becomes its own resizable, decorated OS window. Closing
+that window **re-docks the panel to the right column**.
 
-- **View → Panels** menu → tick the panel name
-- **`F1` → Show panel → …** (planned for v0.9)
-
-Closed panels remember their last location — re-opening puts them
-back where they were.
-
-## Ghost drag preview
-
-While dragging a panel or tab, a translucent "ghost" follows the
-cursor. The ghost is the panel's current rendered state, so you can
-see where you're dropping without losing visual context.
-
-Ghost also drags when undocking to another window — drag a panel out,
-the ghost follows across monitors until you drop.
+**Detached windows open focused (v0.14).** Previously a detached panel,
+undocked tab, or detached modal opened at the default window level with
+no raise — on Windows it could land *behind* the main window, and you had
+to move the main window to find the dialog you'd just opened. Each of
+these now takes focus as it settles.
 
 ## Per-window docking
 
-Each window has its own DockArea. An undocked tab window has its own
-set of dock regions (though they're typically empty for that window).
-The main window is the only one where the full panel set lives by
-default.
+Each window has its own DockArea. An undocked tab window has its own set
+of dock regions, though they're typically empty for that window. The main
+window is where the full panel set lives by default.
 
 ## Layout persistence
 
-The dock layout persists across sessions — close Signex with
-Properties on the right, bottom region collapsed, and Messages
-floating; next launch restores exactly that. Layout is stored per
-user, not per project (changing projects doesn't reshuffle panels).
+Each region's **panel list** and its **collapsed** flag persist across
+sessions — close Signex with Properties on the right and the bottom
+region collapsed, and the next launch comes back that way. Region sizes
+do not persist (see Limitations).
+
+Layout is stored **per user, not per project** — in `prefs.json` under
+your OS config directory — so changing projects doesn't reshuffle your
+panels.
 
 ## Keyboard
 
-- `Ctrl+Tab` / `Ctrl+Shift+Tab` — switch between document tabs in the
-  tab bar at the top. Does **not** switch panel tabs.
-- Panel tabs don't currently have keyboard shortcuts (planned for
-  v0.9 alongside keyboard customisation).
+In the default **Altium** shortcut profile, `Ctrl+Tab` / `Ctrl+Shift+Tab`
+switch between **document tabs** in the tab bar at the top. They do not
+switch panel tabs. The **Classic** profile does not bind them.
+
+Panel tabs have no dedicated keyboard shortcuts. As of v0.14 shortcuts
+are user-configurable — see [Keyboard Shortcuts](Keyboard-Shortcuts).
 
 ## Limitations
 
-- **No layout presets.** Save/restore of named layouts is planned for
-  v0.9 ("Design Review layout", "Coding layout", etc.).
+- **No layout presets.** Named save/restore of layouts ("Design Review
+  layout", "Routing layout") isn't supported.
 - **No layout-on-project-open.** Switching projects keeps the current
-  layout. If you want a project-specific layout, save it to a user
-  preset (when presets land in v0.9).
+  layout.
+- **Region sizes aren't persisted.** Which panels sit where, and whether a
+  region is collapsed, survive a restart; the dragged widths and heights
+  reset to their defaults.
 
 ## See also
 

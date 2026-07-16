@@ -1,146 +1,120 @@
 # Multi-window Editing
 
-Signex v0.7 rebuilt on top of `iced::daemon` — every undocked tab,
-panel, and modal can become a real OS window. You can have the root
-sheet open on one monitor, a child sheet on a second monitor, and the
-Preferences dialog floating on top, all at once.
+Signex v0.7 rebuilt on top of `iced::daemon` — every undocked tab, panel,
+and modal can become a real OS window. You can have the root sheet open on
+one monitor, a child sheet on a second monitor, and the Preferences dialog
+floating on top, all at once.
 
 ## Undocking a tab
 
-**Drag a tab out of the tab bar.** When your cursor leaves the bar, a
-ghost preview shows that the tab is about to detach. Drop anywhere
-outside the main window → the tab becomes its own OS window.
+**Drag a tab out of the tab bar.** The tab detaches automatically as soon
+as the cursor crosses the main window's boundary by more than ~12 px — you
+don't have to complete a drop. There's a small dead zone so an accidental
+graze past the edge doesn't flip the tab out.
+
+**Or right-click the tab → Open In New Window.** Same result, no drag. The
+entry greys out once that tab already has its own window.
 
 - The new window has native OS decorations (title bar, close/min/max).
-- The tab disappears from the main window's tab bar.
-- Both windows render the same schematic independently — each has its
-  own **pan, zoom, selection, and undo stack**.
-- Edits in one window are immediately visible in the other because
-  both windows share the same underlying engine for that file.
+- The tab leaves the main window's tab bar.
+- A tab that's already undocked won't detach a second time.
+- Each window keeps its **own pan, zoom, selection, and render cache**.
 
-**Re-dock:** close the undocked window, or drag its title bar back over
-the main window's tab bar — the tab reattaches and stays where you
-dropped it.
+**Re-dock:** close the undocked window.
 
 ## The architecture (short version)
 
 This part is for the curious. You can skip if you don't care.
 
-Signex's internal model:
+- `DocumentState::engines: HashMap<PathBuf, Engine>` — **one engine per open
+  document**, keyed by its path. Every open schematic — the active one, a
+  background tab, or one parked in an undocked window — has a live entry.
+  Save-as rekeys the entry.
+- `InteractionState::canvases: HashMap<window::Id, SchematicCanvas>` — one
+  canvas per **undocked-tab** window. Canvas state (pan / zoom / selection /
+  render cache) is per-window. Detached modals and panels have no canvas.
+- `WindowKind` names each non-main window's role: `UndockedTab { path, title }`,
+  `DetachedModal(ModalId)`, `DetachedPanel(PanelKind)`, or `ComponentEditor
+  { library_path, table, row_id }`. An undocked tab stores the **file path**
+  rather than a tab index, so the mapping survives tab reordering and
+  unrelated tabs closing.
 
-- `DocumentState::engines: HashMap<PathBuf, Engine>` — one Engine per
-  open document. Every undocked-tab window shares this engine if it
-  shows the same tab, so edits are instantly consistent.
-- `InteractionState::canvases: HashMap<window::Id, SchematicCanvas>` —
-  one canvas per window. Canvas state (pan/zoom/hover/tentative
-  selection) is per-window.
-- `DocumentState::window_active_path: HashMap<window::Id, PathBuf>` —
-  each window can show a different tab. Undocked windows follow the
-  main window's active path when they first detach, then diverge.
+**Tabs are partitioned across windows, not duplicated.** The main window
+renders every tab that isn't currently owned by an undocked window; each
+undocked window renders exactly its one tab. Undocking moves a tab — it
+does not give you a second view of the same schematic.
 
-The net effect: two windows can show the same document with different
-pan/zoom and different selections — you can edit the same schematic
-from two viewpoints simultaneously.
+## What it's for
 
-## Two editing strategies
+Open several tabs and drag each out. Now you have N windows, each editing a
+different file. Useful for:
 
-### 1. Same document, two views
-
-Drag a tab out. Now you have two independent views of the same
-schematic. Useful for:
-
-- Editing a symbol in one window while watching its placement impact
-  on a netlist summary in the other
-- Keeping a zoomed-out overview on one monitor and a zoomed-in
-  detail on another
-- Reviewing a big change — two windows, two people, same document
-
-Both windows see every edit instantly. Undoing in one window undoes
-in both — it's the same undo stack under the hood.
-
-### 2. Different documents, different windows
-
-Have multiple tabs open. Drag each one out. Now you have N independent
-windows, each editing a different schematic file. Useful for:
-
-- Working on two schematics at once (e.g. a main board and a
-  daughterboard)
+- Working on two schematics at once (a main board and a daughterboard)
 - Copying symbols or subcircuits between designs across windows
-- Running ERC on one project while another builds
+- Parking a reference sheet on a second monitor while you work on another
+
+> **Undo is per document, not per window.** The engine — and therefore the
+> undo history — is keyed by file path, so it travels with the document when
+> you undock it and is still there when you re-dock. There is no separate
+> per-window undo stack.
 
 ## Dialogs and modals
 
-Preferences, ERC Rules, Annotate dialog, Pin Connection Matrix — all
-become real OS windows, not embedded panels. You can drag them to a
-second monitor, leave them open while working, and they stay on top
-of their parent window.
+Preferences, the ERC dialog, the Annotate dialog, and the Net Color
+palette open as **real OS windows**. The big modals detach the moment they
+open — no in-window overlay, no drag-off dance. Smaller in-window modals
+auto-detach on the same ~12 px boundary rule if you drag their header past
+the window edge.
+
+Detached modal windows are borderless — they carry their own header with a
+drag region and an X, rather than an OS title bar. Undocked tab windows are
+the ones that keep native OS chrome.
 
 ## Panel detach
 
-Dock panels (Messages, Selection Filter, Properties, Hierarchy) can
-also be undocked:
+Dock panels can also be undocked: drag a panel out of its dock region to
+float it, then drag it past the main window edge to promote it to a real OS
+window. Closing that window re-docks the panel to the **right column** —
+not necessarily where it started, so a panel you detached from the left
+comes back on the right.
 
-- Drag a panel header out of the dock region → it floats as a
-  draggable overlay.
-- Drag it further out of the main window → it becomes a real OS
-  window.
-- Right-click the panel's header → **Close** to dismiss, **Detach**
-  to make it a window.
-
-## macOS behaviour
-
-- Closing the main window **exits Signex** (matches Altium's behaviour
-  in a single-document workflow; macOS "keep app running with no
-  windows" is not what EE folk expect).
-- Cmd+W closes the active tab, same as Ctrl+W on Windows/Linux.
-- Full-screen mode is per-window — the main window can be full-screen
-  while an undocked tab is in a regular window.
-
-## Windows & Linux behaviour
-
-- Each undocked tab has the standard Windows snap / half-screen hotkeys
-  via the OS window manager.
-- Linux: tested on X11 and Wayland. Known limitation on some Wayland
-  compositors — the ghost preview during drag may not render; the
-  undock still works, it just looks slightly less polished.
+See [Docking and Panels](Docking-and-Panels) for the full mechanics.
 
 ## Per-window resize hit zones
 
-The main window has borderless chrome (custom title bar) but still
-supports diagonal resize. Signex overlays invisible 8-pixel hit zones
-at the corners — drag from any corner to resize along that axis. This
-is why the cursor changes to a diagonal resize arrow when you approach
-a corner, even though the window appears frameless.
+The main window has borderless chrome (custom title bar). `decorations:
+false` removes `WS_THICKFRAME` on Windows, so the OS frame no longer
+handles resizing — Signex overlays its own edge-resize hit zones. That's
+why the cursor changes to a resize arrow near an edge even though the
+window looks frameless.
 
-Undocked tabs use native OS decorations, so resize works the normal
-OS way there.
+Undocked tab windows keep native OS decorations, so they skip the overlay
+entirely and resize the normal OS way.
 
 ## DWM rounded corners (Windows 11)
 
-On Windows 11, Signex asks the Desktop Window Manager to round the
-main window's corners via `DwmSetWindowAttribute` with
-`DWMWA_WINDOW_CORNER_PREFERENCE`. Silent no-op on Windows 10 and
-earlier, plus all non-Windows platforms. Gives the app a first-class
-look on modern Windows without any per-frame rendering cost.
+On Windows 11 (build 22000+), Signex asks the Desktop Window Manager to
+round the main window's corners via `DwmSetWindowAttribute` with
+`DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND`. DWM does the work, so
+there's no per-frame rendering cost. It's a silent no-op on Windows 10 and
+earlier and on non-Windows platforms.
 
 ## Limitations
 
-- **No cross-window drag of objects yet.** Copy/paste works across
-  windows (they share the clipboard), but dragging a symbol from one
-  window onto the canvas of another isn't supported. Tracked for v0.9.
-- **No window-arrangement memory across sessions.** Undocked windows
-  close with their parent; on next launch everything comes back as
-  docked tabs. Save/restore of the full window layout is planned for
-  v0.9.
-- **Hierarchical sheet navigation** in an undocked window opens the
-  child as a tab *in that window*, not in the main window. Use the
-  tab bar in the undocked window to flip between root and child.
+- **No cross-window drag of objects.** Dragging a symbol from one window
+  onto another window's canvas isn't supported.
+- **No window-arrangement memory across sessions.** Undocked windows don't
+  come back on next launch. Signex starts with no documents open at all —
+  only the panel layout is restored from the previous session.
+- **Child sheets open in the main window.** Opening a child sheet adds a tab
+  to the shared tab list, and an undocked window only ever renders its own
+  one tab — so the child lands in the main window's tab bar, not next to
+  the parent you opened it from.
 
 ## See also
 
-- [Docking and Panels](Docking-and-Panels) — panel undock/redock
-  mechanics
+- [Docking and Panels](Docking-and-Panels) — panel undock/redock mechanics
 - [Hierarchical Sheets](Hierarchical-Sheets) — how sheet navigation
   interacts with windows
-- [Keyboard Shortcuts](Keyboard-Shortcuts) — Ctrl+Tab / Ctrl+Shift+Tab
-  for tab switching within a window
+- [Keyboard Shortcuts](Keyboard-Shortcuts) — tab switching, and the
+  configurable shortcut profiles added in v0.14

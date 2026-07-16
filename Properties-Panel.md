@@ -1,166 +1,157 @@
 # Properties Panel
 
 The Properties panel is the context-aware editor for whatever you've
-selected. It lives in the right dock by default. What it shows depends
-on the selection.
+selected. It lives in the right dock by default. What it shows depends on
+the selection — and on **which editor you're in**: the schematic, the
+symbol editor, and the footprint editor each get their own Properties
+body.
 
-## Empty selection — Document Properties
+Most sections are **collapsible** — click a section header to fold it
+away. Collapsed state is kept for the session; it resets when you restart
+Signex.
 
-Click on empty canvas. The Properties panel shows **document-level**
-settings for the current schematic:
+---
 
-- **Sheet name** and description
-- **Sheet size** — A4, A3, US-Letter, custom
-- **Page orientation** — landscape / portrait
-- **Title block** fields (title, author, date, revision, comment 1–4)
-- **Grid size** — 50 mil / 25 mil / 10 mil / custom
-- **Notes** (freeform, saved in the KiCad file)
+## Schematic — nothing selected
 
-## Single symbol selected
+Click empty canvas. The panel header reads **Document Options** and shows
+document-level settings for the current schematic, across two tabs:
 
-The panel shows symbol-level fields:
+- **General** — sheet/page setup, grid, and canvas font (with bold and
+  italic toggles).
+- **Parameters** — the Altium-style document parameter table:
+  `CurrentTime`, `CurrentDate`, `Time`, `Date`,
+  `DocumentFullPathAndName`, `DocumentName`, `ModifiedDate`,
+  `ApprovedBy`, `CheckedBy`, `Author`, `CompanyName`, `DrawnBy`,
+  `Engineer`, `Organization`, `Title`, `Address1`–`Address4`.
 
-- **Reference** (`R7`, `U3`, …) — locked if you've locked the
-  designator
-- **Value** (`10k`, `LM358`, …)
-- **Footprint** — KiCad library reference (`Resistor_SMD:R_0603_1608Metric`)
-- **Library ID** — which `.kicad_sym` library this symbol came from
-- **Unit** — for multi-unit symbols (e.g. a dual op-amp)
-- **Rotation / Mirror** — X/Y position, rotation, mirror flags
-- **Properties table** — any custom fields (manufacturer, part number,
-  price, datasheet URL, …). Add new rows to create new fields.
-- **Pin visibility** — per-pin visibility toggles
-- **Hidden pins** — toggle visibility for the symbol as a whole
+## Schematic — single symbol selected
+
+Element properties are shown for a **single** selection. Sections:
+
+**General**
+
+- **Designator** (`R7`, `U3`, …) — editable
+- **Value** (`10k`, `LM358`, …) — editable
+- **Description** — read-only; shown only when the symbol carries one
+- **Footprint** — editable
+- **Datasheet** — read-only; shown only when the symbol carries one
+- **Library ID** — read-only; which library the symbol came from
+
+**Location** — Position and Rotation. **Read-only** in this panel; move
+and rotate on the canvas instead.
+
+**Graphical** — Mirror X, Mirror Y, Locked, DNP (do-not-populate)
+checkboxes.
+
+**Parameters** — the custom fields carried on the symbol instance. The
+header shows the count. **Read-only** — you can see custom parameters
+here but not add or edit them from this panel.
+
+## Schematic — multi-select
+
+Selecting more than one object shows a **read-only summary**: a
+"Multi-Selection" header, an *"N objects selected"* line, and the shared
+selection info rows.
+
+**There is no bulk field editing.** You cannot select 50 resistors and
+set Value once. Property editing requires a single selected object.
+
+## Schematic — other selections
+
+**Purpose-built forms** exist for symbols, power ports, labels, text
+notes, drawings, child sheets, and the two symbol field types (reference
+and value).
+
+Everything else the canvas can select — wires, buses, bus entries,
+junctions, no-connects, sheet pins — falls back to a generic
+**read-only** key/value list of that object's info rows.
+
+## Schematic — placing something (TAB)
+
+Press **TAB** while a placement tool is armed and the panel switches to a
+pre-placement form: it edits the properties the *next* click will commit
+with, not a live object. Which fields appear depends on the tool — net
+labels, ports and text notes get a text field plus font, size and a
+9-point justification grid; components add a Designator; the shape tools
+(Line, Rectangle, Circle, Arc, Polygon) get Width (mm) and, where the
+shape supports it, Fill. An **OK** button in the header confirms.
+
+## Schematic — drawing selected
+
+Drawing property forms exist for **Line, Rectangle, Circle, Arc, and
+Polygon**, each with the numeric fields that shape makes sense of — e.g.
+a Line gets Start X, Start Y, End X, End Y, and Width (mm).
+
+**Fill** — three tiles, **None** / **Outline** / **Background**. Shown
+only for Rectangle, Circle, and Polygon; Line and Arc have no fill.
+
+### Live shape preview
+
+When a drawing is selected, a small preview canvas above the fields
+renders just that object, scaled to fit, and re-renders as you type —
+good for dialing in a precise arc or circle.
 
 ### Erasable numeric input
 
-Numeric fields (X, Y, rotation angle, etc.) use an Iced text_input
-bound to a `String` buffer internally, not a raw `f64`. This is
-deliberate — it lets you **erase the field completely** while typing
-a new value. A raw-float-bound input forces the field to always have
-a valid number, which fights with typing.
+Numeric drawing fields are bound to a **string buffer**, not a raw
+`f64`. This is deliberate: it lets you **erase the field completely**
+while typing a new value. A float-bound input forces the field to always
+hold a valid number, which fights with typing.
 
-Type freely, leave the field blank mid-edit, paste text — it all
-works. The value commits on `Enter` or when focus moves elsewhere.
-Invalid input (text that doesn't parse as a number) is highlighted
-red and rejected on commit.
+Type freely, leave the field blank mid-edit, paste text — it all works.
+The value is parsed best-effort **as you type** and applied as soon as it
+reads as a valid number; partial or empty input simply sits in the buffer
+without touching the document.
 
-## Multi-select
+---
 
-Selecting multiple objects shows only the fields **all of them share**.
-Fields with a common value show that value; fields with mixed values
-show `<multiple>`.
+## Symbol editor Properties
 
-Editing a field applies the new value to **every** selected object at
-once. Very efficient for bulk edits: select 50 resistors →
-Properties → set Value to `4k7` → every one updates.
+The `.snxsym` editor gets its own Properties body, mirroring Altium
+SchLib's right dock. The header names the current selection, and the form
+follows it:
 
-## Wire selected
+| Selection | Shows |
+|---|---|
+| **Nothing** | A **Symbol** section — Design Item ID (editable), UUID, pin count, graphic count, and the active part; a **Graphical** section with a Mirrored checkbox; and **Local Colors** overrides for Fills / Lines / Pins (each defaults to "Inherit") |
+| **Pin** | Designator, Name, Electrical, X, Y, Orientation, Length, Part Number, Description, Function — all **editable**; visibility toggles (Designator visible, Name visible, Hidden, Locked); and four IEEE **Symbols** pickers — Inside, Inside Edge, Outside Edge, Outside |
+| **Graphic** | Per-shape numeric fields — Rectangle, Line, Circle, Arc, or Text — plus a fill picker on Rectangle and Circle |
+| **Field** | A read-only note naming the field (Reference or Value) — both are bound to the host component at place-time, so there is nothing to edit here |
 
-Minimal property set:
+## Footprint editor Properties
 
-- **Start / End coordinates**
-- **Stroke width** — per-segment (a wire segment, not a whole net)
-- **Net name** — read-only; inferred from labels, not directly
-  editable here. Edit the connected label to rename the net.
+The `.snxfpt` editor's Properties body switches on the editor mode —
+**Pads**, **Sketch**, or **3D View**. The header names the footprint and
+the current mode; with more than one pad selected it also tags
+*"(N pads selected)"*, a reminder that the form below edits only the
+primary pad.
 
-## Label selected
+| Context | Shows |
+|---|---|
+| **Pads mode + pad selected** | A **Properties** section — Designator, Layer, Electrical Type, Net, Rotation (°), Locked, Template, Library — then a read-only Position, then the **Pad Stack** (copper shape and X/Y size, hole, paste, solder mask) and **Pad Features** sections, and an **Edit in Sketch ▸** button |
+| **Sketch mode + entity selected** | A **Sketch entity** section — Kind, Position (Points only), Construction, Attached constraints, and the solver's DOF state — plus a **Role** picker with sub-forms for Pour, Keepout, Cutout, sketch-pad, and Pattern |
+| **No selection** (any mode) | A **Footprint** section — Name, Description, Default Designator, Type, Height (mm) (editable), plus read-only Version, Mode, and Pads count; sketch entity and constraint counts appear once a sketch exists |
 
-- **Text** — the label string
-- **Style** — Local / Hierarchical / Global
-- **Font size**
-- **Rotation** (0° / 90° / 180° / 270°)
-- **Shape** *(hierarchical only)* — Input / Output / Bidirectional /
-  Tri-state / Passive
+**Snap Options** stays available in every state. **Grid Manager** and
+**Other** render only when nothing is selected. In Sketch mode you also
+get **Parameters**, **DOF / Last solve**, and **Solve warnings**
+sections, so you can watch solver state while you author.
 
-## Sheet block selected
+Arm a pad placement tool and the same panel becomes the next-pad-defaults
+form, with **TAB** to pause placement and edit them.
 
-- **Name** — hierarchical sheet name
-- **File path** — which `.kicad_sch` this block points at
-- **Size** — block rectangle dimensions
-- **Sheet pins** — list of pins on this block, click to edit each
+## Library Browser row
 
-## Drawing selected (line, rect, circle, arc, polygon)
-
-Drawing-specific fields plus a live preview:
-
-- **Type** — read-only label (Line / Rectangle / Circle / Arc / Polygon)
-- **Start / End / Centre / Radius / Mid** — varies by shape:
-  - **Line**: Start (X,Y), End (X,Y)
-  - **Rectangle**: Corner 1 (X,Y), Corner 2 (X,Y)
-  - **Circle**: Centre (X,Y), Radius
-  - **Arc**: Start (X,Y), Mid (X,Y), End (X,Y), plus *derived* Centre,
-    Radius, Start angle, End angle (read-only — computed from the
-    three points via the circumcircle)
-  - **Polygon**: list of vertices — each row editable
-- **Stroke** — Width, Colour, Style (solid / dash / dot)
-- **Fill** — None / Filled / Hatched, plus fill colour
-
-### Live DrawingPreview
-
-At the top of the panel when a drawing is selected, a small
-`DrawingPreview` canvas renders just this object, updating live as
-you type into the fields. Good for dialing in a precise arc angle
-or circle radius.
-
-### Stroke colour per drawing
-
-Each drawing owns its stroke colour (round-trips in the KiCad file
-via `(stroke (color R G B A))`). Default is the theme foreground
-colour. Click the colour swatch → opens a colour picker.
-
-## Power port selected
-
-- **Net name** — `+5V`, `VCC_3V3`, `GND`, etc.
-- **Style** — Altium / KiCad / IEC / … symbol style
-- **Rotation** — the label stays upright regardless of port rotation
-  (Altium parity)
-
-## Field drag
-
-Symbol fields (reference text, value text, footprint string) can be
-dragged independently of their parent symbol. Select a field, drag —
-Signex draws a blue ghost line from the symbol's anchor to the field's
-new position, so you can see which symbol it belongs to.
-
-Drag with **Symbol** selected → moves the symbol and its fields
-together. Drag with just the **Field** selected → moves the field,
-leaving the symbol in place.
-
-## Design Notes section
-
-**Design Notes** is a freeform `String` field at the bottom of every
-properties view (single-select only). Useful for jotting a note
-about why a component was chosen, known-issues with a net, etc.
-
-In v1.4 (Design Notebook), this field will become bidirectional with
-the notebook — notes written in the Properties panel will appear as
-annotations on the corresponding notebook section.
-
-## Parameter Manager
-
-**Design → Parameter Manager** opens a project-wide table of every
-property on every symbol — one row per symbol, columns for each
-defined field. Edit in bulk, export to CSV, import to apply bulk
-changes.
-
-## Saving
-
-Property changes commit on field blur (clicking away) or pressing
-`Enter`. Each commit is a separate undo step, so you can `Ctrl+Z`
-individual field edits without rolling back unrelated changes.
-
-## Limitations
-
-- **No custom-field pinning.** All fields appear in the same order —
-  reordering or starring-favourite fields is planned for v0.9.
-- **No property templates.** Creating a new symbol instance doesn't
-  inherit custom properties from a project-level template. Planned
-  for v1.1 (Advanced Schematic).
+When a row is selected in a Library Browser tab, its detail surfaces in
+the Properties panel — including the **Pick Symbol…** and **Pick
+Footprint…** buttons that bind primitives to that component. Binding
+lives next to every other "what am I selected?" affordance rather than
+inside the browser tab.
 
 ## See also
 
 - [Schematic Editing](Schematic-Editing) — general editing flow
-- [Placement Tools](Placement-Tools) — properties set during
-  placement via `Tab`
+- [Placement Tools](Placement-Tools) — properties set during placement
 - [Selection and Filter](Selection-and-Filter) — multi-select basics
+- [Library](Library) — the component / symbol / footprint browser

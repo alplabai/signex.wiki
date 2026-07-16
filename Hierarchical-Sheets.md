@@ -1,142 +1,195 @@
 # Hierarchical Sheets
 
-Hierarchical sheets let you split a big schematic into a tree of smaller
-ones. The **root sheet** sits at the top; it contains **hierarchical
-sheet blocks**, each of which opens into a **child sheet**. Signals
-cross the boundary through **sheet pins** on the parent paired with
-**hierarchical labels** on the child.
+Hierarchical sheets split a big schematic into a tree of smaller ones. The
+**root sheet** sits at the top; it contains **sheet symbols**, each
+referencing a **child sheet** file. Signals cross the boundary through
+**sheet pins** on the parent, paired with **hierarchical labels** on the
+child.
 
-Signex follows KiCad's hierarchical model exactly — any KiCad project
-with hierarchy opens and round-trips losslessly.
+Signex reads, renders, navigates, validates, and netlists hierarchy in its
+native `.snxsch` / `.snxprj` formats.
 
-## Creating a sheet block
+## What is and isn't wired up
 
-1. Open the [Active Bar](Active-Bar) → **Place** group → **Hierarchical
-   Sheet**.
-2. Click-drag to define the block rectangle on the parent sheet.
-3. Double-click the block to name it and point it at the child file.
-4. If the child file doesn't exist yet, Signex creates it as an empty
-   `.kicad_sch`.
+Signex today is a strong **consumer** of hierarchy and a weak **author** of
+it. Be aware of the split before you plan a multi-sheet design:
 
-## Placing sheet pins
+**Works:**
 
-Sheet pins are the ports through which signals enter/leave the child
-schematic.
+- Rendering sheet symbols, their pins, and per-sheet styling
+- Double-click (or context-menu) navigation into a child sheet
+- Project-wide ERC, including cross-sheet pin ↔ label checks
+- Cross-sheet netlist stitching (v0.14)
+- Project-wide annotation across every sheet
+- Editing a sheet symbol's border colour, fill colour, and line width via
+  the Properties panel
 
-1. Right-click inside the sheet block on the parent → **Place Sheet Pin**.
-2. Type the pin name (must match — or will create — a matching
-   hierarchical label on the child).
-3. Click on one of the four edges of the block. The pin snaps to the
-   edge, oriented outward.
-4. Drag a placed pin around the edge to reposition; it stays snapped
-   to the border.
+**Not wired up:**
 
-Sheet pins accept the usual directional attributes — **Input**,
-**Output**, **Bidirectional**, **Tri-state**, **Passive**. Matches
-KiCad's hierarchical label types.
+- **Creating a sheet symbol.** There is no hierarchical-sheet placement
+  tool. The Active Bar *does* have a **Sheet Symbol** button, with a
+  **Sheet Symbol** entry in its dropdown — but it arms the plain
+  **Rectangle** tool, so what you draw is a graphic rectangle, not a sheet
+  symbol. A `draw_hierarchical_sheet` command id exists in the shortcut
+  catalogue, and the **Classic** profile binds it to `S`, but it has no
+  dispatch arm, so triggering it does nothing. The Place menu has no
+  hierarchical-sheet entry.
+- **Placing or editing sheet pins by hand.** There is no "Place Sheet Pin"
+  action.
+- **Automatic sheet-pin reconciliation.** The engine implements it
+  (`ReconcileChildSheetPins`, described [below](#how-sheet-pins-are-meant-to-reconcile)),
+  but nothing in the app calls it — it is exercised only by the engine's
+  own unit tests.
+
+In practice a hierarchical project is authored elsewhere — for example
+migrated with the [signex-kicad-import](https://github.com/alplabai/signex-kicad-import)
+companion — and Signex opens, navigates, validates, and edits the contents
+of its sheets.
 
 ## Entering a child sheet
 
-**Double-click the sheet block.** Signex opens the child schematic as
-a new tab. The tab's title matches the sheet block's name.
+**Double-click a sheet symbol** with the Select tool. Or select it and pick
+**Open Child Sheet** from the right-click context menu — on the default
+**Altium** profile that is also bound to `Enter`.
 
-From inside the child:
+Signex resolves the child's filename against the project file's directory
+(an absolute filename is used as-is) and:
 
-- All the usual editing works — it's just a schematic.
-- Hierarchical labels that match parent sheet pins propagate the net
-  upward on save.
-- A net called `VCC_3V3` inside a child isn't automatically the same as
-  one in the parent — they only connect if the child has a hierarchical
-  label `VCC_3V3` **and** the parent has a sheet pin `VCC_3V3` on the
-  same block.
+- If the child is **already open** as a tab, it switches to that tab.
+- If not, it parses the file and opens it as a new tab, titled from the
+  file stem.
+- If the file **doesn't exist**, nothing opens — a "Child-sheet file not
+  found" line is logged. Signex does **not** create a missing child file
+  for you.
 
-To return to the parent, switch tabs (`Ctrl+Tab` or click the parent
-tab in the bar). The parent sheet is always just a regular tab — the
+To return to the parent, switch tabs. The parent is a regular tab — the
 hierarchy is logical, not spatial.
 
-## Placing hierarchical labels on a child
+## Sheet pins and hierarchical labels
 
-Inside the child:
+A sheet symbol carries **sheet pins**: a name, a direction, a position on
+the symbol's border, and a rotation. Each pin also records whether it was
+`auto_generated` and whether the user has moved it (`user_moved`).
 
-1. Press `L` → switch the Properties label type to **Hierarchical**
-   (or use the Active Bar → Place → Hierarchical Label).
-2. Drop the label on a net that should exit the child.
-3. The label name must exactly match a sheet pin on the parent's
-   sheet block.
+Nets cross the boundary when a sheet pin's name matches a **Hierarchical
+label** inside the child. ERC's *Bad hierarchical sheet pin* rule checks
+both directions:
 
-If the child has a hierarchical label with no matching parent sheet
-pin, ERC flags it as **BadHierSheetPin**. Same the other way — a
-sheet pin with no matching label. See
-[ERC and Validation](ERC-and-Validation#the-11-rule-kinds) for
-details.
+- Sheet pin on the parent with no matching Hierarchical/Global label in the
+  child → **Error**
+- Hierarchical label in the child not exposed as a sheet pin on the parent
+  → **Warning**
+- Duplicate sheet-pin names on one sheet symbol → **Error**
+- A sheet symbol that names a child file but exposes no pins → **Warning**
 
-## Label-style option
+See [ERC and Validation](ERC-and-Validation#the-11-rule-kinds).
 
-Altium-style **hierarchical label** rendering is supported per-project
-in **Preferences → Schematic → Label Style**:
+## How sheet pins are meant to reconcile
 
-- **KiCad default** — angled arrow inward/outward matching signal
-  direction.
-- **Altium hierarchical** — rectangular outline with directional
-  chevron.
+The engine models sheet pins as **derived from the child**, not hand-placed.
+`ReconcileChildSheetPins` takes the child's exposed ports and, for every
+sheet symbol pointing at that file:
 
-Round-trips either way in the KiCad file (Signex uses the standard
-`(hierarchical_label … (shape …))` attribute).
+- Adds a pin for each port that has no pin yet
+- Updates each existing pin's direction to match its port
+- Re-anchors pins to the symbol's border — **outputs to the right edge,
+  everything else to the left** — unless the pin is `user_moved`, in which
+  case its position is preserved
+- Drops stale `auto_generated` pins whose port no longer exists, while
+  keeping any pin that isn't auto-generated
+
+This is the design intent for child-sheet handling, and it is implemented
+and unit-tested in `signex-engine`. **It has no caller in the
+application**, so it does not run while you edit. Documented here so the
+behaviour of `auto_generated` / `user_moved` in your files makes sense.
+
+## Cross-sheet netlist stitching
+
+v0.14's **`signex-net`** crate derives one netlist for the whole project.
+It is a two-level union-find:
+
+- **Level 1** — the per-sheet derivation: wires, junctions, and on-sheet
+  same-name label merging, plus sheet-pin anchoring.
+- **Level 2** — joins the resulting per-sheet net roots across the project
+  by three rules: same-name **Global** and **Power** labels, **power-port
+  symbols** acting as global name carriers, and **sheet-pin ↔ child-label**
+  binding.
+
+Hierarchical labels join to a parent sheet's pins rather than to same-name
+peers, so they are resolved at the cross-sheet level, not within a sheet.
+
+Structural problems are reported **in-band** as stitch issues rather than
+failing the derivation — the netlist is always produced, deterministically:
+
+| Issue | Meaning |
+|---|---|
+| **MissingChild** | A sheet symbol names a file with no entry in the children map. |
+| **SheetCycle** | A child reference closes a cycle; the edge is not stitched. |
+| **DuplicateSheetUuid** | Two files carry the same schematic UUID (copy-as-template). |
+| **SharedReferenceAcrossInstances** | One child file instantiated N times: topology expands per occurrence, but reference designators collide. |
+| **NameCollision** | Two distinct nets resolved to the same name; a deterministic suffix was applied. |
 
 ## Multi-level hierarchy
 
-Sheets can nest as deep as you like. A child sheet can itself contain
-sheet blocks pointing at grandchildren, etc. Signex's project-wide ERC
-walks the whole tree — validation is transitive.
-
-Practical limit: KiCad itself allows arbitrary depth, but tooling and
-readers tend to get unhappy past 5-6 levels. For most designs, 2-3
-levels of hierarchy is plenty.
+Sheets nest arbitrarily — a child can itself reference grandchildren. The
+stitcher walks the tree depth-first and expands each *occurrence*
+separately, so a file instantiated twice yields two occurrences. Cycles are
+detected and reported as **SheetCycle** rather than hanging.
 
 ## Re-using a child sheet (multiple instances)
 
-If two sheet blocks on the same parent point at the same child `.kicad_sch`,
-that's **sheet re-use** — one schematic, multiple physical instances in
-the BOM. Signex preserves KiCad's instance paths so each instance gets
-its own annotation (`U1.U3`, `U2.U3` — "the U3 inside instance U1" vs
-"the U3 inside instance U2").
+Two sheet symbols pointing at the same child file are two instances of one
+schematic. The netlist stitcher expands the **topology** per occurrence
+correctly.
 
-This works for annotation and ERC. Future PCB work (v2.0+) will extend
-to per-instance placement.
+> **Reference designators do not yet distinguish instances.** The stitcher
+> emits **SharedReferenceAcrossInstances** for exactly this: per-instance
+> annotation doesn't exist, so `U3` inside instance A and `U3` inside
+> instance B collide rather than resolving to distinct parts. Sheet re-use
+> is not usable for a real BOM yet.
+
+## Sheet symbol styling
+
+Select a sheet symbol and use the Properties panel to set its **Border
+Colour**, **Fill Colour**, and **Line Width (mm)**. A **Reset to Default**
+button appears once an override is active; it clears all three back to the
+renderer's default for the active style. These are real document edits and
+are undoable.
+
+## Label and multi-sheet render style
+
+Two application-wide render preferences under **Preferences → Appearance**,
+both **Standard** or **Altium**:
+
+- **Global/Hier Label Style** — controls multi-sheet and global label
+  appearance.
+- **Multisheet Style** — controls hierarchical sheet body fill defaults.
+  Per-sheet colours from the source file always win.
+
+Both are stored in Signex's preferences file and apply to every project —
+they are **not** per-project, and they are not stored in the schematic.
 
 ## Editing child sheets in multiple windows
 
-Undock a parent tab to one window and a child tab to another
-(see [Multi-window Editing](Multi-window-Editing)) — edit both in
-parallel. Saving either triggers ERC re-validation across the whole
-project.
-
-## Double-click precedence
-
-When you double-click a sheet block:
-
-- If a matching child tab is **already open**, Signex switches to it
-  rather than opening a second view.
-- If not open, it opens the child file as a new tab.
-- In an undocked window, the child opens as a tab within that window.
-
-To force-open in a new window, right-click the sheet block →
-**Open in new window**.
+Undock the parent tab into one window and the child into another (see
+[Multi-window Editing](Multi-window-Editing)) and edit both in parallel.
+Each open sheet has exactly one engine, so an edit is consistent everywhere
+that sheet is shown.
 
 ## Limitations
 
-- **No "flatten hierarchy"** command yet — converting a multi-sheet
-  design to a single-sheet design is planned for v0.9's BOM work.
-- **No cross-project hierarchy.** Sheets must live in the same project
-  as the parent. A sheet block can't point at `../other_project/foo.kicad_sch`.
-- **Sheet variables** (`=SheetName`, `=SheetNumber`) render in labels
-  but not in arbitrary text yet. Text string substitution is a v0.8
-  item.
+- **No sheet creation or sheet-pin editing** — see [What is and isn't wired
+  up](#what-is-and-isnt-wired-up).
+- **No "flatten hierarchy"** command.
+- **No per-instance annotation** — re-used sheets collide on reference
+  designators.
+- **Missing child files aren't created** — navigation just logs and does
+  nothing.
 
 ## See also
 
-- [ERC and Validation](ERC-and-Validation) — catches mismatched sheet
-  pins and labels
-- [Annotation](Annotation) — sheet order for multi-sheet annotation
-- [Multi-window Editing](Multi-window-Editing) — editing parent and
-  child in parallel
+- [ERC and Validation](ERC-and-Validation) — the bad hierarchical sheet pin
+  rule and the shared netlist contract
+- [Annotation](Annotation) — how annotation orders sheets
+- [Multi-window Editing](Multi-window-Editing) — editing parent and child in
+  parallel

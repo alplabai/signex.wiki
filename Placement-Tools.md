@@ -1,110 +1,155 @@
 # Placement Tools
 
 Every "add something to the schematic" flow lives here: wires, buses,
-labels, components, junctions, text, and the drawing tools (line,
-rectangle, circle, arc, polygon).
+labels, components, text, and the drawing tools (line, rectangle, circle,
+arc, polygon).
 
-All placement tools share three common behaviours:
+Shortcuts below are the **Altium profile** defaults unless noted. The
+Classic profile uses single keys (`W` wire, `B` bus, `L` label, `T` text) —
+see [Keyboard Shortcuts](Keyboard-Shortcuts). Most tools on this page are also
+reachable from the [Active Bar](Active-Bar), which is the only route for the
+ones with no default binding. The Component tool is the exception — it has no
+Active Bar button; use `P P` or the canvas right-click menu (**Part**).
 
-1. **A gray X cursor appears** as soon as the tool is armed, so you know
-   Signex is waiting for a click.
-2. **`Tab` during placement** opens a properties dialog for the object
-   before you drop it — pre-configure the width, fill, stroke colour,
-   etc. without placing + re-editing.
-3. **`Esc` cancels** the current placement and leaves the tool armed so
-   you can click again for a fresh object. Pressing `Esc` a second time
-   disarms the tool entirely.
+All placement tools share two common behaviours:
 
-## Wire — `W`
+1. **`Tab` during placement** opens a properties dialog for the object
+   before you drop it — pre-configure the width, fill, etc. without
+   placing + re-editing.
+2. **`Esc` cancels.** One press drops every armed mode at once — the current
+   tool, any in-flight lasso, the net-colour pen, the z-order picker, and any
+   pre-placement defaults — and returns you to Select. Right-click is **not**
+   the same: it aborts an in-progress drag, and cancels an in-flight wire run
+   (returning to Select), but otherwise opens the context menu. Only `Esc`
+   drops every armed mode.
 
-The most-used tool. Press `W`, click where the wire starts, click each
-corner point, double-click (or press `Enter`) to finish.
+> There is **no armed-tool cursor change.** Signex uses one OS cursor shape
+> across every canvas mode (arrow when idle, native pan/move cursors while
+> dragging). Feedback for an armed mode is drawn on the canvas instead — a
+> placement crosshair at the cursor (the same shape for every placement
+> mode), a floating tag naming the active tool ("Wire", "Bus", "Label",
+> "Component", …), the tool's ghost preview, the net-colour pencil, and the
+> lasso polygon preview.
 
-- Wires snap to grid by default (50 mil = 1.27 mm).
-- Wires auto-snap to nearby pins and existing wire endpoints within
-  ~0.05 mm of the cursor. A green dot indicates an accepted snap.
-- When two wires cross without a junction, Signex does **not** connect
-  them — press `J` or click the crossing while Wire is armed to insert
-  a junction.
-- Wires are rendered as polylines with rounded corners: consecutive
-  connected segments form a single visual stroke.
+## Wire — `P W` or `Ctrl+W`
 
-## Bus — `B`
+The most-used tool. Arm it, click where the wire starts, click each
+corner point, double-click to finish.
 
-Same interaction as Wire, but draws a thick bus line. Buses carry
-multi-net bundles using KiCad's `{BUS_NAME[N:M]}` syntax — label the
-bus with an `L` label like `CLK[0..7]` to define the bundle.
+- Wires snap to grid. The default grid is 1.27 mm (50 mil); the grid picker
+  offers 0.635 mm (25 mil), 1.27 mm, 2.54 mm (100 mil) and 5.08 mm (200 mil).
+- **Junctions are placed for you.** When a wire ends on another wire, Signex
+  inserts the junction automatically (within a 0.01 mm tolerance). There is
+  no junction tool to arm — the Classic profile's `J` binding is declared but
+  not wired.
 
-## Label — `L`
+> `Ctrl+W` places a wire — it does **not** close the tab.
 
-Places a **net label** — a name that uniquely identifies a net.
+## Bus — Active Bar → Wiring → Bus
 
-1. Press `L`, start typing the net name.
-2. Click on a wire to drop the label there. It attaches to the wire
-   endpoint or anywhere along the wire (Altium-style, not KiCad's
-   "drop on wire" requirement).
-3. `Esc` to finish; the tool stays armed so you can place multiple
-   labels quickly.
+*(Classic profile: `B`. The Altium profile has no bus binding.)*
 
-Label types:
+Same interaction as Wire, but draws a thick bus line.
 
-- **Local label** — default. Valid within the current sheet only.
-- **Hierarchical label** — propagates into a parent sheet via a
-  matching sheet pin.
-- **Global label** — valid project-wide, for power rails and cross-sheet
-  signals. Pick the type in the Properties panel while placing.
+> A bus is a **bundle graphic**, not a net. The netlist never merges buses,
+> and a pin sitting on a bare bus endpoint forms no net. Bus range/vector
+> label syntax (`CLK[0..7]` and similar) is **not implemented** — a bus
+> carries no members today.
 
-## Component — `P`
+## Label — `P N`
 
-Opens the **Place Component** dialog.
+Places a **net label** — a name that identifies a net. Arm the tool, then
+click to drop the label.
 
-1. Search by partial name (`LM358`, `R`, `C_0603`, …).
-2. Scroll the symbol list; the preview pane shows the schematic symbol
-   with its pins.
-3. Click a symbol, then click on the canvas to drop it. `Space` rotates
-   before placing. `Tab` during placement opens the symbol's pre-placement
-   property editor (reference prefix, unit, value).
+Four label types exist in the format — **Net** (local), **Global**,
+**Hierarchical**, and **Power**. There is no label-type picker: the type is
+decided by which tool you arm. `P N` / Active Bar → Wiring → **Net Label**
+places a local Net label; Active Bar → Port places a **Global** one; Active
+Bar → Off-Sheet Connector places a **Hierarchical** one. Power nets are placed
+as power-port *symbols* (Active Bar → Power), not with the label tool.
+
+Same-name labels merge into a single net, and hierarchical labels stitch
+across sheets via the shared netlist derivation. See
+[Hierarchical Sheets](Hierarchical-Sheets).
+
+## Component — `P P`
+
+`P P` arms the Component tool. It does **not** open the Components panel —
+open that from the panel list yourself.
+
+1. Pick a component in the **Components** panel — this sets the component the
+   tool will place.
+2. Click on the canvas to drop it. Signex auto-assigns the next reference
+   designator for the symbol's prefix.
+3. `Tab` before dropping opens the pre-placement editor (designator, value,
+   rotation).
 4. `Esc` to stop placing.
 
-Signex reads KiCad's `.kicad_sym` libraries — anything KiCad sees, Signex
-sees too. The library tree in the left panel shows what's available.
+> The tool places whatever component is currently selected in the panel. With
+> nothing selected, clicking the canvas places nothing.
 
-## Junction — `J`
+Components come from Signex's own `.snxsym` symbol containers and `.snxlib`
+libraries. The **Library** panel and the Library Browser tab (`.snxlib`
+opened as a tab) let you browse libraries and drill into their components.
 
-Places a connection dot at the cursor. Use when two wires cross and you
-want them electrically connected. Most of the time Signex places
-junctions for you automatically when you end a wire on another wire.
+## Text — Active Bar → Text → Text String
 
-## Text — `T`
+*(Classic profile: `T`. In the Altium profile `T` is a chord prefix — `T A`
+annotates.)*
 
 Places a freeform text annotation (not connected to any net). Useful for
-labelling sections ("Power Supply", "Analog Front-End"), putting notes
-near a part of the design, or adding revision markers.
+labelling sections ("Power Supply", "Analog Front-End") or adding notes.
 
-Text supports:
+Text supports Signex's own inline markup:
 
-- Size, rotation, alignment (via Properties panel or `Tab`-during-place)
-- Inline math-style overbar via KiCad's `~{…}` escape (e.g. `~{RESET}`
-  renders with an overbar)
-- Unicode fully (Signex uses Iosevka as the canvas font)
+| Markup | Renders as |
+|---|---|
+| `**text**` | **bold** |
+| `*text*` | *italic* |
+| `~~text~~` | strikethrough |
+| `_~text~_` | overbar (e.g. `_~RESET~_`) |
+| `^text^` | superscript |
+| `~text~` | subscript |
+| `[label](url)` | link |
+
+Escape any sigil with a backslash (`\*` → a literal `*`). Markup does not
+nest — `**_~OE~_**` gives a bold segment containing the literal text.
+
+The canvas font is Iosevka, bundled with Signex, and Unicode works.
 
 ---
 
 ## Drawing tools
 
-Open the **Draw** dropdown on the [Active Bar](Active-Bar) to access the
-five drawing primitives. These draw *graphical* decoration — they don't
-participate in the netlist or ERC.
+Open the **Drawing Tools** button on the [Active Bar](Active-Bar) (its
+dropdown is the Shapes menu) to reach the drawing primitives. These draw
+*graphical* decoration — they don't participate in the netlist or ERC.
+
+The dropdown offers Arc, Full Circle, Elliptical Arc, Ellipse, Line,
+Rectangle, Round Rectangle, Polygon and Bezier. Several map onto a shared
+underlying tool:
+
+| Dropdown item | Tool used |
+|---|---|
+| Line | Line |
+| Rectangle, Round Rectangle | Rectangle |
+| Full Circle, Ellipse, Elliptical Arc | Circle |
+| Arc | Arc (3-click) |
+| Polygon | Polyline |
+| Bezier | Line |
+
+> Round Rectangle, Ellipse, Elliptical Arc and Bezier are dropdown entries
+> that fall back to the plain Rectangle / Circle / Line tools — they do not
+> yet draw a distinct shape.
 
 ### Line
 
-Click start, click end. For multi-segment lines, keep clicking — they
-join into a polyline. Double-click to finish.
+Two-click: click start, click end. The tool stays armed for the next line.
+For a multi-segment run, use Polygon instead.
 
 ### Rectangle
 
-Click one corner, click the opposite corner. Drag-while-placing gives
-you a live preview.
+Click one corner, click the opposite corner.
 
 ### Circle
 
@@ -112,47 +157,31 @@ Click the centre, click any point on the edge to set the radius.
 
 ### Arc — 3-click
 
-Altium-style 3-click arc:
-
-1. **First click** — start point.
-2. **Second click** — end point. The arc now exists as a straight line.
-3. **Third click** — the "bulge" point. Signex computes the arc passing
-   through all three.
-
-Internally the arc is stored as KiCad's `(start, mid, end)` triple;
-Altium-style `(centre, radius, start_angle, end_angle)` is derived from
-the circumcircle at edit time so editing feels familiar regardless of
-which tool you came from.
+Three-click arc: first click = start, second = mid, third = end.
 
 ### Polygon — click-by-click
 
-Click each vertex in turn; double-click or `Enter` to close the
-polygon. Holding `Shift` constrains the next edge to 45° angles.
-
-### Live preview
-
-While placing or editing a drawing, the Properties panel shows a live
-`DrawingPreview` canvas — a small render of just the object, updating
-as you type new values into the field editors. Good for dialing in a
-specific radius or arc angle.
+Click each vertex in turn; double-click or `Enter` to close the polygon.
 
 ### Stroke colour
 
-Each drawing carries its own stroke colour (round-trips in KiCad format
-via `(stroke (color R G B A))`). Edit it in Properties → Stroke →
-Colour. Default is the theme's foreground colour.
+Each drawing carries its own stroke colour, stored in the native `.snxsch`
+file alongside the geometry. Edit it in the Properties panel. Unset falls
+back to the theme's default drawing colour.
 
 ---
 
 ## Hierarchical Sheet Block
 
-Placed via **Active Bar → Hierarchical Sheet**. Click-drag to define the
-sheet block's rectangle. Then:
+*(Classic profile: `S` — declared but not wired.)*
 
-- Right-click inside the block → **Place Sheet Pin** to add a pin that
-  connects into the child sheet.
-- Double-click the block to **enter** the child schematic.
-- Sheet pins snap to any of the four edges; drag to reposition.
+> Active Bar → Sheet → **Sheet Symbol** currently falls back to the plain
+> two-click Rectangle tool: it draws a rectangle graphic, it does **not**
+> create a child-sheet reference. Placing one from the canvas is not wired up
+> yet.
+
+Where a schematic already references a child sheet, **double-click the sheet
+block** (in Select mode) to enter it — the child opens as a tab.
 
 See [Hierarchical Sheets](Hierarchical-Sheets) for the multi-sheet
 workflow end-to-end.
@@ -161,15 +190,15 @@ workflow end-to-end.
 
 ## Common placement controls
 
-These apply to every tool on this page:
-
 | Control | Effect |
 |---|---|
-| `Esc` | Cancel current object, tool stays armed |
-| `Esc` twice | Disarm tool |
-| `Space` | Rotate 90° during placement |
-| `X` / `Y` | Mirror during placement |
+| `Esc` | Cancel — drops the tool and every armed mode, returns to Select |
+| Right-click | Aborts a drag or an in-flight wire run; otherwise opens the context menu |
 | `Tab` | Pause placement and open pre-placement properties |
-| After `Tab`: click again or press `Enter` | Resume with new properties |
+| `Enter` | Commit whichever multi-click buffer is armed — an in-flight lasso or polygon |
 | Scroll wheel | Zoom while placing (doesn't cancel the tool) |
-| Middle-drag | Pan while placing |
+| Middle-drag or right-drag | Pan while placing |
+
+> `Space` / `X` / `Y` rotate and mirror only a **single selected symbol** —
+> they are not general during-placement transforms. See
+> [Schematic Editing](Schematic-Editing).

@@ -1,19 +1,23 @@
 # Building from Source
 
-For contributors or anyone wanting the absolute latest from `dev`.
+For contributors, or anyone wanting the absolute latest from `trunk`.
 
 ## Prerequisites
 
-- **Rust 1.80+** — install via [rustup](https://rustup.rs/). Signex tracks stable Rust; nightly isn't required.
-- **Git** with submodule support.
-- **A GPU supporting Vulkan, Metal, or DX12** — Signex uses `wgpu` for rendering. Almost any GPU from the last decade qualifies.
+- **Rust 1.85+** — install via [rustup](https://rustup.rs/). The workspace is
+  on **edition 2024**, which requires 1.85 or newer. Signex tracks stable
+  Rust; nightly isn't required.
+- **Git.**
+- **A GPU supporting Vulkan, Metal, or DX12** — Signex uses `wgpu` for
+  rendering. In practice, a GPU from 2014 or later.
 - **Platform-specific:**
   - **Windows:** Visual Studio 2022 C++ Build Tools (for the MSVC linker).
   - **macOS:** Xcode Command Line Tools (`xcode-select --install`).
-  - **Linux:** `pkg-config`, `libxkbcommon-dev`, `libvulkan-dev`, `libwayland-dev` (or X11 equivalents). On Debian/Ubuntu:
+  - **Linux:** the same set CI installs on Ubuntu:
     ```bash
-    sudo apt install pkg-config libxkbcommon-dev libvulkan-dev \
-                     libwayland-dev libx11-dev libxi-dev libgl1-mesa-dev
+    sudo apt install libxkbcommon-dev libwayland-dev libvulkan-dev \
+                     libx11-dev libxrandr-dev libxinerama-dev \
+                     libxcursor-dev libxi-dev
     ```
 
 ## Clone
@@ -23,7 +27,9 @@ git clone https://github.com/alplabai/signex.git
 cd signex
 ```
 
-The `docs/internal/` submodule is **private** (internal planning docs). Contributors without access can ignore it — everything needed for development lives in the public repo.
+The `docs/internal/` submodule is **private**. Contributors without access can
+ignore it — everything needed for development lives in the public repo, and CI
+builds with submodules off.
 
 ## Build
 
@@ -38,7 +44,13 @@ cargo build --workspace --release
 cargo run -p signex-app --release
 ```
 
-**Debug vs release matters.** Signex's canvas rendering is CPU-bound during pan/zoom on large schematics; debug builds can feel laggy on lower-end laptops. When you're actually using the editor (not debugging Rust code), always use `--release`.
+A bare `cargo build` at the root builds the daily-driver crates only. The
+library server and the chrome-catalog dev sandbox are excluded from the
+default set and are built explicitly with `-p signex-library-server` /
+`-p chrome-catalog`. `--workspace` builds everything.
+
+**Debug vs release matters.** When you're using the editor rather than
+debugging Rust, use `--release`.
 
 ## Test
 
@@ -46,71 +58,87 @@ cargo run -p signex-app --release
 cargo test --workspace
 ```
 
-Tests run fast — ~20 seconds on a recent laptop. If tests fail on `main` branch, file an issue. If they fail on `dev`, check the PR discussion first.
+`signex-gfx`'s GPU smoke tests ask `wgpu` for a real adapter. On a headless
+machine with no GPU they need a software Vulkan ICD — CI installs
+`mesa-vulkan-drivers` (lavapipe) for exactly this reason.
 
 ## Lint
 
 ```bash
-cargo clippy --workspace -- -D warnings
-cargo fmt --check
+cargo fmt --all
+cargo clippy --workspace
 ```
 
-CI runs both on every PR. We're lenient with clippy during active development on feature branches but strict at PR-merge time.
+Both are surfaced in CI but **neither blocks a merge**. The blocking gates
+are `check · ubuntu-latest`, `test · workspace`, `deny · licenses + deps`,
+the PR-description self-declaration, and the License Guard's "No
+KiCad-shaped names anywhere in crates/" job — see
+[Contributing](Contributing) for the full merge policy.
 
 ## Project layout
 
 ```
 signex/
 ├── crates/
-│   ├── signex-app/       # Main binary — Iced 0.14 application
-│   ├── signex-types/     # Domain types — NO rendering deps
-│   ├── signex-render/    # wgpu rendering (types → Canvas draw calls)
-│   ├── signex-widgets/   # Reusable Iced widgets (tree view, icon button)
-│   ├── signex-engine/    # Command/undo system, Schematic mutation API
-│   ├── signex-erc/       # Electrical Rules Check (11 rule kinds)
-│   ├── kicad-parser/     # S-expression parser (.kicad_sch/.kicad_pcb/.kicad_sym)
-│   └── kicad-writer/     # S-expression serializer
-├── assets/               # Icons, fonts, screenshots
-├── docs/                 # Public documentation
-│   └── internal/         # Private submodule — planning docs
-├── tools/                # Build scripts (icons, prune, installer prep)
-└── .github/workflows/    # CI + release
+│   ├── signex-app/        # Main binary — iced 0.14 app, panels, dock,
+│   │                      #   menus, canvas, Active Bar, and the
+│   │                      #   footprint / symbol / library editors
+│   ├── signex-types/      # Domain types + the native .snx* codec — NO rendering deps
+│   ├── signex-engine/     # Edit engine + multi-window history
+│   ├── signex-net/        # The authoritative Netlist derivation
+│   ├── signex-erc/        # Electrical Rules Check (11 rule kinds)
+│   ├── signex-erc-dsl/    # ERC rule DSL compiler
+│   ├── signex-sketch/     # 2D geometry, constraints, sketch solver
+│   ├── signex-bake/       # Pad baking, arrays, pad/via numbering
+│   ├── signex-library/    # Component library model
+│   ├── signex-library-server/  # Library server (not in the default set)
+│   ├── signex-bom/        # Bill-of-materials generation
+│   ├── signex-output/     # PDF / netlist exporters
+│   ├── signex-renderer/   # Canvas draw routines
+│   ├── signex-gfx/        # GPU rendering
+│   ├── signex-widgets/    # Reusable iced widgets
+│   ├── signex-3d-model-importer/  # 3D model (glTF / STEP) import
+│   └── chrome-catalog/    # Widget dev sandbox (not in the default set)
+├── assets/                # Screenshots + the stock footprint library
+├── docs/                  # Public documentation
+│   └── internal/          # Private submodule
+├── installer/             # Windows / macOS / Linux packaging
+└── .github/workflows/     # CI + release
 ```
 
 Design principles:
 
-- **Types crate has zero rendering deps.** `signex-types` defines the Schematic, PCB, net, layer, and theme structs; anything graphical goes through `signex-render`.
-- **Elm architecture.** Iced's `Message → update → view` cycle. No interior mutability, no `Arc<Mutex<State>>`.
-- **Nanometer coordinates.** `i64` nanometers internally; KiCad uses mm floats — conversion happens at the parse/write boundary.
-- **Canvas for schematic, Shader for PCB.** CPU tessellation for schematics (with a 3-layer cache: bg/content/overlay), GPU instanced rendering for PCBs (100K+ elements).
+- **Types crate has zero rendering deps.** `signex-types` defines the
+  schematic, PCB, net, layer, and theme types plus the native format codec;
+  anything graphical goes through `signex-renderer` / `signex-gfx`.
+- **Elm architecture.** iced's `Message → update → view` cycle. No interior
+  mutability, no `Arc<Mutex<State>>`.
+- **One netlist derivation.** Connectivity is derived once in `signex-net`
+  and consumed by ERC, net colouring, and export — subsystems don't roll
+  their own.
+- **Nanometer coordinates.** `i64` nanometers internally; exact in both
+  metric and imperial.
 
 ## Development workflow
 
 ```
-main                    # Protected, release tags only
-└── dev                 # Default branch, all feature branches PR here
-    ├── feature/...     # New features
-    ├── fix/...         # Bug fixes
-    └── hotfix/...      # Urgent fixes (branch from main, merge to both)
+main       # Stable releases only (protected)
+└─ trunk   # Default integration branch — all PRs target here
+   ├─ feature/...   New features
+   └─ fix/...       Bug fixes
 ```
 
-- **Never push directly to `main`.** Everything goes through PR to `dev`.
-- **Feature branches** off `dev`, PR back to `dev`.
-- **Each version** gets its own branch as work starts (`feature/v0.8-output`).
+- **Branch from `trunk`, PR to `trunk`.** Not `main`.
+- Branch naming: `feature/<description>` or `fix/<description>`.
 
 ## Common build issues
 
 ### Windows: "link.exe not found"
 
-You don't have the MSVC build tools. Install Visual Studio 2022 Community with the "Desktop development with C++" workload.
-
-Alternative: switch to the GNU toolchain:
-
-```bash
-rustup default stable-x86_64-pc-windows-gnu
-```
-
-GNU works but isn't our primary test target.
+You don't have the MSVC build tools. Install Visual Studio 2022 Community
+with the "Desktop development with C++" workload. The published Windows
+builds target `x86_64-pc-windows-msvc` / `aarch64-pc-windows-msvc`, and MSVC
+is what CI and the release workflow use.
 
 ### macOS: "ld: library not found"
 
@@ -122,7 +150,7 @@ xcode-select --install
 
 ### Linux: "failed to find libwayland-client.so"
 
-Wayland dev headers not installed. See the prerequisites list above for the `apt install` line.
+Wayland dev headers not installed. See the prerequisites list above.
 
 ### "error: linker `rust-lld` not found"
 
@@ -135,39 +163,61 @@ rustup default stable
 
 ### "failed to find a supported graphics adapter"
 
-Your GPU's Vulkan / Metal / DX12 driver isn't present. On Linux, `vulkaninfo` should list at least one physical device. On Windows, update your GPU driver. On macOS, Metal works out of the box; if it doesn't, the OS is probably too old (macOS 11+ required).
+Your GPU's Vulkan / Metal / DX12 driver isn't present. On Linux,
+`vulkaninfo` should list at least one physical device. On Windows, update
+your GPU driver. On macOS, Metal works out of the box; if it doesn't, the OS
+is too old (macOS 11+ required).
 
-## Running in debug mode with tracing
+## Logging
+
+Signex reads **`SIGNEX_LOG`** first, then falls back to `RUST_LOG`. Both take
+a plain level — `off`, `error`, `warn`, `info`, `debug`, `trace` — and the
+default is `info`:
 
 ```bash
-RUST_LOG=signex_app=debug,kicad_parser=info cargo run -p signex-app
+SIGNEX_LOG=debug cargo run -p signex-app
 ```
 
-Useful filter prefixes:
-
-- `signex_app` — UI events, message dispatch
-- `signex_engine` — schematic mutation, undo/redo
-- `signex_render` — canvas rendering, cache invalidation
-- `kicad_parser` / `kicad_writer` — file I/O, round-trip issues
-- `signex_erc` — ERC rule evaluation
+A `signex=<level>` or `signex_app=<level>` directive also works. Note this is
+**not** `env_logger` / `tracing-subscriber` filtering: directives for any
+other target are ignored, so `RUST_LOG=signex_renderer=debug` will not do
+what you expect. Recent entries are also surfaced in-app in the **Messages**
+panel (**View → Messages**).
 
 ## Releasing
 
-Only maintainers release. The full flow:
+Only maintainers release. The flow:
 
-1. Create `chore/release-prep-vX.Y.Z` off `dev`.
-2. Update `CHANGELOG.md`, `README.md` version badge, `docs/ROADMAP.md`, `.claude/CLAUDE.md` Versioning section, and `docs/internal` submodule progress markers.
-3. PR to `dev`, merge.
-4. PR `dev` → `main`, merge.
-5. Tag `vX.Y.Z`, push the tag — triggers `release.yml` which builds all three platforms and attaches signed installers to the release.
+1. Update `CHANGELOG.md` with the `## [X.Y.Z]` section **before** tagging —
+   `release.yml` extracts that section verbatim as the GitHub Release body.
+2. Merge to `main`.
+3. Tag `vX.Y.Z` and push the tag.
 
-The `.claude/hooks/pre-release-guard.sh` hook blocks step 5 if step 2 is incomplete — docs are never stale at release time.
+Pushing a strict-semver tag (`v[0-9]+.[0-9]+.[0-9]+`, plus a `-suffix`
+pre-release form such as `v1.0.0-rc.1`) triggers `release.yml`, which
+builds Windows (x86_64 +
+aarch64), macOS (aarch64), and Linux (x86_64), packages the installers,
+generates `SHA256SUMS.txt`, and publishes the release. Snapshot tags that
+don't match that pattern deliberately don't fire it.
+
+**Nothing enforces the changelog step.** A tag cut without a matching section
+still ships — the workflow silently falls back to auto-generated notes. The
+artifacts are **not code-signed**: Windows is unsigned, macOS is ad-hoc
+signed and not notarized.
 
 ## Contributing
 
-See [Contributing](Contributing) and [CONTRIBUTING.md](https://github.com/alplabai/signex/blob/main/CONTRIBUTING.md) in the main repo. Short version:
+See [Contributing](Contributing) and
+[CONTRIBUTING.md](https://github.com/alplabai/signex/blob/trunk/CONTRIBUTING.md)
+in the main repo. Short version:
 
 - Open an issue first for anything non-trivial, to coordinate.
 - One logical change per PR.
-- Commit messages follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`).
+- Conventional-ish commit messages (`feat:`, `fix:`, `docs:`, `chore:`,
+  `refactor:`, `test:`).
 - No AI co-authors in commit messages.
+- **KiCad-related work belongs in the
+  [signex-kicad-import](https://github.com/alplabai/signex-kicad-import)
+  companion repo**, not here — this repo is Apache-2.0 clean, and the License
+  Guard workflow fails any PR that puts the substring `kicad` (any case) into
+  a `.rs` or `.toml` file under `crates/`, comments included.

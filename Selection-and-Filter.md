@@ -1,168 +1,236 @@
 # Selection and Filter
 
-Selection is the gateway to every editing action. Signex ships with
-three selection modes (Altium-style), a freehand lasso, and a
-Selection Filter panel that lets you disable whole classes of
-objects.
+Selection is the gateway to every editing action. Signex has box and lasso
+selection, additive `Ctrl+click`, and a Selection Filter that disables whole
+classes of objects.
+
+Shortcuts below are the **Altium profile** defaults — see
+[Keyboard Shortcuts](Keyboard-Shortcuts).
 
 ## The basics
 
 | Gesture | Result |
 |---|---|
 | **Click** | Select one object (replace current selection) |
-| **Ctrl+click** | Toggle an object's membership in the selection |
 | **Click empty space** | Clear selection |
+| **`Ctrl+click`** | Add the object to the selection, or remove it if already selected |
 | **Left-drag from empty space** | Box selection |
-| **`S` then drag** | Lasso (freehand) selection |
 | **`Ctrl+A`** | Select all objects on the active sheet |
-| **`Esc`** | Clear selection + cancel any armed tool |
+| **`Esc`** | Cancel any armed tool and reset to Select |
+
+`Ctrl+click` is the additive gesture: click an unselected object to add it,
+click a selected one to drop it back out. It respects the Selection Filter —
+a `Ctrl+click` on a filtered-out class does nothing. On macOS this is
+`Cmd+click`. `Ctrl+click` on empty space leaves the selection alone.
+
+> **`Shift+click` does not extend the selection.** The Altium profile declares
+> `Shift+Click` for "toggle selection", but it is a *pointer gesture* — the
+> keymap only resolves key sequences, so it never fires. On the canvas,
+> `Shift+click` on an object behaves like a plain click (it replaces the
+> selection); on empty space it does nothing. Use `Ctrl+click` instead.
+
+> **`Ctrl+A` ignores the Selection Filter** — it selects everything on the
+> sheet regardless of which chips are off.
+
+## Selection memory
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+1` … `Ctrl+8` | Store the current selection in slot 1–8 |
+| `Alt+1` … `Alt+8` | Recall the selection stored in slot 1–8 |
+
+These are handled directly by the app and are not rebindable.
 
 ## Selection modes
 
-Press `Shift+S` to cycle between three modes. The current mode is
-shown in the status bar.
+The schematic box-select engine knows two working modes:
 
-| Mode | What gets selected with a box / lasso |
+| Mode | What gets selected with a box |
 |---|---|
-| **Inside** *(default)* | Only objects **fully inside** the shape |
-| **Outside** | Only objects **entirely outside** the shape (inverse) |
-| **Touching** | Objects that overlap **or touch** the shape's edge |
+| **Inside** *(default)* | Only objects **fully inside** the rectangle |
+| **Touching** | Objects that overlap the rectangle |
 
-**Inside** is the safe default — you rarely select something you
-didn't mean to. **Touching** is useful for grabbing everything in a
-dense net region. **Outside** is handy for "select everything except
-this area" — draw a lasso around the area you want to keep, then
-press Delete.
+> **In practice you get Inside.** There is no "Outside" mode on the
+> schematic, and nothing in the v0.14.0 UI switches the mode:
+>
+> - The Active Bar's **Select** dropdown lists *Inside Area*, *Outside Area*,
+>   *Touching Rectangle* and *Touching Line*, but those four entries only
+>   re-arm the Select tool — they do not change the mode.
+> - A *Cycle selection mode* command exists internally, but it ships unbound
+>   in both profiles, and the in-app keymap editor only lists commands that
+>   already have a binding — so it cannot be reached from the UI either.
+>
+> Treat schematic box selection as Inside-only for now. The **footprint
+> editor** has its own three-mode picker (Inside / Touching / Outside) that
+> *does* work — see [Footprint Editor](Footprint-Editor).
+
+The rest of the **Select** dropdown does work: **Lasso Select** (below),
+**All** (same as `Ctrl+A`) and **Connection** (below). *Toggle Selection* is
+the one dead entry — it only re-arms the Select tool.
+
+## Connection (expand to net)
+
+**Active Bar → Select → Connection** grows the selection along the net.
+Select a wire, bus, junction or net label first, then invoke it: Signex walks
+every wire, bus, junction and label reachable through shared endpoints and
+selects the lot. Symbols and their pins are deliberately left out — this
+picks net geometry only.
+
+> It needs a seed. With nothing selected — or with only a symbol selected —
+> **Connection** just re-arms the Select tool; it does not make the next click
+> walk the net.
 
 ## Lasso (freehand)
 
-Press **`S`** to arm the lasso, then click-drag in any shape — Signex
-records your path as a polygon. Release to close the polygon and
-commit the selection. The lasso respects the current selection mode
-(Inside / Outside / Touching).
+Arm it from **Active Bar → Select → Lasso Select**. The first click anchors
+the polygon; then move the cursor freely and Signex samples the path as you
+go. A **second click closes and commits** it (`Enter` also commits). `Esc` or
+right-click cancels.
 
-Lasso selection is useful when the objects you want aren't aligned
-to a bounding box — e.g. selecting the analog section of a schematic
-without grabbing the digital section adjacent to it.
+An object joins the lasso selection when its anchor point falls inside the
+polygon.
+
+Lasso selection is useful when the objects you want aren't aligned to a
+bounding box — e.g. selecting the analog section of a schematic without
+grabbing the digital section adjacent to it.
+
+The lasso respects the Selection Filter.
 
 ## Selection Filter
 
-The **Selection Filter** panel (right-side dock by default) shows
-every selectable object class with a tick. **Untick a class** to
-prevent Signex from selecting objects of that type — useful for dense
-schematics.
+The functional Selection Filter is the **Selection Filter** dropdown on the
+[Active Bar](Active-Bar) — two rows of six chips, one per object class.
+**Turn a chip off** to stop Signex selecting objects of that class.
 
-Object classes:
+> The dockable **Filter** panel is a placeholder in this release — it renders
+> a stub reading *"All object types enabled"* and has no controls. Use the
+> Active Bar's Selection Filter dropdown.
 
-- Symbols (components)
-- Wires
-- Buses
-- Junctions
-- Labels (local, hierarchical, global)
-- Sheet blocks
-- Sheet pins
-- Power ports
-- Text annotations
-- Drawings (line, rectangle, circle, arc, polygon)
-- Pins (pin-level selection within a symbol)
+Object classes (twelve, in the order the dropdown shows them):
 
-**Example use case:** you want to box-select all labels in a region
-without grabbing the wires they're attached to. Untick everything
-except **Labels** in the filter → box-select → only labels are in
-the resulting selection.
+| Chip | Covers |
+|---|---|
+| **Components** | Symbols that aren't power ports |
+| **Wires** | Wires |
+| **Buses** | Buses and bus entries |
+| **Sheet Symbols** | Child sheet blocks and sheet pins |
+| **Sheet Entries** | *(nothing — see below)* |
+| **Net Labels** | Labels |
+| **Parameters** | Symbol reference and value fields |
+| **Ports** | *(nothing — see below)* |
+| **Power Ports** | Symbols flagged as power |
+| **Texts** | Text notes |
+| **Drawing Objects** | Lines, rectangles, circles, arcs, polygons |
+| **Other** | Junctions and no-connects |
 
-### Filter gates every selection path
+> The **Ports** and **Sheet Entries** chips are drawn and toggle, but no
+> object class maps to either, so turning them off changes nothing today.
+> Bus entries filter under **Buses**, and sheet pins under **Sheet Symbols**.
 
-The filter applies uniformly to:
+The dropdown also carries an **All - On** / **All - Off** toggle that flips
+every chip at once.
 
-- Single-click selection
-- Box selection
-- Lasso selection
-- `Ctrl+click` toggle
-- Hit-testing for hover highlights
-- Selection mode cycling
+**Example use case:** you want to box-select all labels in a region without
+grabbing the wires they're attached to. Turn everything off except **Net
+Labels** → box-select → only labels are in the resulting selection.
 
-If you untick **all** classes, nothing is selectable — click
-anything and the selection stays empty. The status bar reminds you:
-"Selection Filter has 0 classes enabled."
+### Filter presets
 
-### Shortcuts to toggle filter classes
+A preset is a named filter set. Clicking one **replaces** the active filter
+set with the chips it holds — handy for jumping straight to a
+"labels only" or "wires and buses" configuration.
 
-Planned for v0.9 — keyboard shortcuts like `Ctrl+1` to toggle Wires,
-`Ctrl+2` Symbols, etc.
+Presets are defined in the [Properties Panel](Properties-Panel) under the
+**Custom Selection Filters** section: **+** adds one (up to **four**), the
+name field renames it, its own chip grid picks which classes it covers, and
+**Delete** removes it. They persist between sessions.
 
-### Reset
+Once defined, presets appear as buttons on the Selection Filter dropdown's
+top row, beside the All toggle — that is where you apply them.
 
-**Reset Filter** button in the panel — re-ticks every class so
-everything is selectable again. A common reset after a dense
-editing session.
+### The filter gates every selection path
 
-## Select-similar
+The filter applies to single-click, `Ctrl+click`, box and lasso selection
+alike. If you turn **all** classes off, nothing is selectable. (`Ctrl+A` is
+the exception — it ignores the filter.)
 
-Right-click a selection → **Select Similar** submenu:
-
-- **Same value** — adds every symbol with the same Value field
-- **Same footprint** — adds every symbol with the same Footprint
-- **Same library ID** — adds every symbol referencing the same library
-  symbol
-- **Same net** — adds every wire/label/pin electrically connected to
-  the current selection
-
-Useful for bulk property edits: select one resistor, Select Similar
-→ Same Value, change the value → updates all of them.
+> **A single click does not fall through to the next object.** Signex picks
+> the highest-priority object under the cursor *first*, then checks it
+> against the filter. If that object's class is filtered out, the click
+> selects **nothing** — it does not reach past it to the object below. Box
+> and lasso selection do not have this quirk: they filter the whole set, so
+> the objects you left enabled are all selected.
 
 ## Multi-select edits
 
-When multiple objects are selected:
+When multiple objects are selected (via box, lasso, `Ctrl+click` or `Ctrl+A`):
 
-- Properties panel shows shared fields (fields present in every
-  selected object); mixed-value fields show `<multiple>`.
-- Editing a field applies to every selected object at once.
-- Move / rotate / mirror apply to the entire selection as a group.
+- Move applies to the entire selection as a group.
+- **Rotate and mirror do not.** They act only when the selection is exactly
+  one symbol — see [Schematic Editing](Schematic-Editing).
 
 ## Hit priority
 
-When multiple objects overlap at the cursor, Signex uses hit priority
-to decide which one a single click selects:
+When several objects overlap at the cursor, a single click selects the
+highest-priority one. Priority runs:
 
-1. Junctions (smallest visible target)
-2. Pins (usually on top of everything)
-3. Labels
-4. Wires / Buses
-5. Sheet pins
-6. Drawings (line / rect / circle / arc / polygon)
-7. Symbols (largest, lowest priority)
+1. Drawings (line / rect / circle / arc / polygon)
+2. Sheet pins
+3. Sheet blocks (child sheets)
+4. Text notes
+5. Labels
+6. No-connects
+7. Junctions
+8. Bus entries
+9. Buses
+10. Wires
+11. Symbol value field
+12. Symbol reference field
+13. Symbols (largest, lowest priority)
 
-Hold `Alt` while clicking to **cycle** through overlapping objects —
-each Alt+click selects the next one down the stack.
+Wires and buses are hit-tested against their stroke, not their bounding box,
+so a diagonal wire only picks up near the line itself. Everything else uses
+its bounding box with a small margin.
 
-## Selection overlay
+> **`Alt`+click does not cycle through overlapping objects.** The Altium
+> profile declares `Alt+Click` for "highlight related net objects", but it is
+> a pointer gesture that never resolves, and the command is unwired. There is
+> no click-cycling today. Filtering the top object's class out does **not**
+> promote the one beneath it either — see below. To reach a buried object,
+> box-select it or move the object on top.
 
-Selected objects are rendered with:
+## AutoFocus
 
-- A coloured bounding-box overlay (theme accent colour)
-- Handles at corners / midpoints (for dragged resize — v0.8+ for
-  schematic, already present for PCB drawings)
-- A cross-hair at the anchor point
+`F9` toggles **AutoFocus**. With it on **and a selection present**, Signex
+fades everything outside the selection's bounding box (plus a margin) behind
+a translucent dark overlay.
 
-In **AutoFocus** mode (`F9`), unselected objects dim to ~25%
-opacity — this is visually how the selection gets emphasized for
-design review.
+> AutoFocus dims by *region*, not by object — it does not dim "unrelated"
+> objects individually, and with nothing selected it has no visible effect.
 
-## Performance
+## Not available yet
 
-Box and lasso selection are `O(N)` over visible objects for Inside
-mode; `O(N log N)` for Touching (requires edge-intersection tests).
-On 500+ component schematics, selection is still frame-perfect.
+Declared in the UI or the shortcut catalog, but **not functional** in
+v0.14.0:
 
-The Selection Filter applies as a gate before hit-testing, so
-unticking expensive classes (wires on a dense schematic) actually
-speeds up selection.
+- **Find Similar Objects** — present in the canvas right-click menu but
+  greyed out; the `Shift+F` binding resolves to nothing. There is no
+  "select same value / same footprint / same net" flow.
+- **Clear Filter** (right-click menu) — greyed out.
+- **Toggle Cross Select Mode** (`Ctrl+Shift+X`) — unwired.
+- **Toggle Selection** (Select dropdown) — only re-arms the Select tool.
+- **Touching box-select mode** — implemented, but nothing in the UI reaches
+  it; schematic box selection is Inside-only. See *Selection modes* above.
+- **Unselect all** (`Ctrl+Shift+A`, Classic profile) — unwired. Use `Esc`.
+- **Select / expand connection** and **select node** (`Ctrl+4` / `Alt+3`,
+  Classic profile) — these *keys* do nothing. `Ctrl+1`–`8` and `Alt+1`–`8`
+  are claimed by selection memory before any profile sees them, and neither
+  command has a handler. The feature itself is reachable from
+  **Active Bar → Select → Connection** — see above.
 
 ## See also
 
-- [Schematic Editing](Schematic-Editing) — what to do with a
-  selection
-- [Properties Panel](Properties-Panel) — editing properties of a
-  multi-selection
+- [Schematic Editing](Schematic-Editing) — what to do with a selection
+- [Properties Panel](Properties-Panel) — editing properties
 - [Keyboard Shortcuts](Keyboard-Shortcuts) — full cheat-sheet
+- [Active Bar](Active-Bar) — where the Selection Filter and Select dropdowns live

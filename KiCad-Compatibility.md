@@ -1,140 +1,152 @@
-# KiCad Compatibility
+# Migrating from KiCad
 
-Signex is a **KiCad-compatible** schematic editor. It opens existing
-KiCad projects, edits them, and saves them back — losslessly. KiCad
-stays the source of truth for the file format; Signex is a better
-editor on top.
+**Signex does not open, save, or round-trip KiCad files.** It edits its
+own native formats — `.snxprj`, `.snxsch`, `.snxpcb`, and friends. See
+[File Formats](File-Formats).
 
-## Supported file types
+If you have existing KiCad projects, you convert them **once**, in one
+direction, using an optional companion tool that you install separately:
+[signex-kicad-import](https://github.com/alplabai/signex-kicad-import).
+After conversion you work in the native `.snx*` files and Signex never
+touches your KiCad files again.
 
-| Extension | Format | Support |
-|---|---|---|
-| `.kicad_sch` | KiCad schematic | Full read/write, lossless round-trip |
-| `.kicad_pro` | KiCad project | Full read/write (board-settings, net classes, ERC settings, title block) |
-| `.kicad_sym` | KiCad symbol library | Read (place components), write (v0.9 library editor) |
-| `.kicad_pcb` | KiCad PCB | Coming in v2.0 (viewer) |
-| `.kicad_mod` | KiCad footprint library | Coming in v2.0 |
-| `.net` | KiCad netlist | Coming in v0.8 (Output) |
-| `.csv` / `.tsv` / `.xlsx` | BOM | Coming in v0.8 |
+> **This changed in v0.9.** Signex up to v0.8 did read and write KiCad
+> format directly. That code was removed from the main repository in the
+> v0.9 "Apache-clean cutover" and now lives only in the companion tool.
+> If you are following older documentation, it no longer applies.
 
-## KiCad version support
+## The short version
 
-Signex is tested against:
+| | |
+|---|---|
+| Can Signex open a `.kicad_sch` / `.kicad_pro`? | **No.** |
+| Can Signex save to KiCad format? | **No.** |
+| Is there a round-trip (Signex ⇄ KiCad)? | **No.** Conversion is one-way. |
+| Can I migrate an existing KiCad project? | **Yes** — once, via the companion tool. |
+| Does the converter modify my KiCad files? | **No.** Originals are left intact. |
+| Do I need the companion if I have no KiCad files? | **No.** Just install Signex. |
 
-- **KiCad 8.x** — full support, primary target
-- **KiCad 9.x** — full support, modern format features (embedded fonts, new hierarchical label shapes, etc.)
-- **KiCad 7.x and earlier** — opens, saves as KiCad 8. If you save a KiCad 7 project in Signex, you've upgraded it to KiCad 8.
+## Why the split
 
-## The AST pipeline
+Signex Community is Apache-2.0 and the main repository contains no
+GPL-derived code. A converter that implements KiCad's file format
+inherits enough structure from KiCad's GPL-3.0 source to count as
+derivative work, so it cannot live in an Apache-2.0 codebase.
 
-Signex doesn't treat KiCad files as text. It parses them into a proper AST (abstract syntax tree) via `kicad-parser`, edits that tree, and writes it back via `kicad-writer`. Implications:
+The converter is therefore its own repository under **GPL-3.0-or-later**,
+distributed independently and never linked into Signex. The practical
+consequences:
 
-- **Unchanged areas of a file are byte-identical.** Save without edits → no diff. Save after editing one property → only that property's S-expression node changes.
-- **Unknown KiCad extensions are preserved.** If KiCad 9 adds a new field Signex doesn't yet understand, the parser stores it as a raw node and the writer emits it unchanged. Nothing gets silently dropped.
-- **Comments survive** where KiCad's format allows them.
-- **Formatting** — Signex matches KiCad's own output formatting (indent size, atom ordering, line breaks). Running your file through Signex → KiCad → Signex produces no drift.
+- **Users** install one or two things, depending on whether they have
+  KiCad files to migrate.
+- **Redistributors and embedders** get a clean Apache-2.0 Signex with no
+  GPL aggregation in their build closure.
 
-## What's lossless
+The full rationale and audit trail are in
+[docs/LICENSING.md](https://github.com/alplabai/signex/blob/dev/docs/LICENSING.md)
+and [issue #62](https://github.com/alplabai/signex/issues/62). A CI
+"License Guard" job blocks any change that reintroduces KiCad-derived
+code into the main repository, so this boundary is enforced, not merely
+documented.
 
-Every one of these round-trips cleanly through Signex:
+## What the converter accepts
 
-- Symbol positions, rotations, mirror flags
-- Symbol fields (reference, value, footprint, custom)
-- Wires, buses, junctions (exact endpoints)
-- Labels (local / hierarchical / global), text, font sizes
-- Hierarchical sheets and sheet pins
-- Power ports
-- Drawings (line, rect, circle, arc, polygon) with stroke and fill
-- Title block metadata
-- ERC rule severities (stored under `signex.erc` in `.kicad_pro`)
-- Pin connection matrix
+One-way conversion into Signex's native formats:
 
-## What's Signex-only (sidecar)
+| Input | Output |
+|---|---|
+| `.kicad_pro` (project) | `.snxprj` |
+| `.kicad_sch` (schematic) | `.snxsch` |
+| `.kicad_pcb` (PCB) | `.snxpcb` |
+| `.kicad_sym` (symbol library) | native symbol/library data — see the companion's README for the exact output |
 
-A few features that KiCad doesn't have a format slot for are stored in a `.signex.json` sidecar next to the project:
+Your original KiCad files are not modified. Nothing is written back to
+them, ever.
 
-- **Net-colour pen overrides** — colours you've painted with `F5`
-- **UI layout preferences** — which panels were open, tab order
-- **Preview cache** — DrawingPreview render data
+## Migrating a project
 
-The sidecar is automatically loaded when you re-open the project. If it's missing, everything still works — you just lose the colour overrides. Opening a Signex project in KiCad ignores the sidecar entirely (so no weirdness for KiCad-only collaborators).
+1. **Install Signex** — see [Installation](Installation).
+2. **Install the companion** separately, from
+   [github.com/alplabai/signex-kicad-import](https://github.com/alplabai/signex-kicad-import).
+   It is a command-line tool named `signex-kicad-import`; follow the
+   install and invocation instructions in that repository's own README —
+   it versions independently of Signex, so its usage is documented there
+   rather than duplicated (and left to rot) here.
+3. **Run it once against your `.kicad_pro`.** It converts `.kicad_pro` /
+   `.kicad_sch` / `.kicad_pcb` into native `.snxprj` / `.snxsch` /
+   `.snxpcb`; your originals are left intact.
+4. **Open the resulting `.snxprj` in Signex** and work in that from then
+   on. Signex's File → Open dialog ("Open Project or Schematic") offers
+   Signex Project (`.snxprj`), Signex Schematic (`.snxsch`), All
+   Supported, and All files — there is no KiCad filter. If you select a
+   KiCad file anyway, nothing opens: Signex logs an `unsupported file
+   type` error rather than importing it.
 
-## KiCad feature coverage
+Treat the conversion as a **port, not a sync**. There is no mechanism to
+push later Signex edits back to KiCad. Convert once, then commit the
+`.snx*` files and leave the KiCad originals behind (or archive them
+read-only). Check the companion's own documentation before re-running it
+against a project you have already edited in Signex.
 
-**Fully supported:**
+## After you convert: review the result
 
-- Hierarchical design (any depth)
-- Multi-unit symbols
-- Bus bundles (`[BUS_NAME[N:M]]`)
-- Global / hierarchical / local labels
-- Sheet instances (re-used child sheets with per-instance annotation)
-- Custom symbol fields (unlimited properties per symbol)
-- ERC with project-level rule customisation
-- Embedded fonts (KiCad 9)
+Conversion between two independently-designed formats is a translation,
+not a copy. Signex's domain types were deliberately reshaped away from
+KiCad's during the v0.9 cutover — pin electrical types, layer identity,
+text markup, and auto-generated net names all use Signex-native models
+with different semantics rather than KiCad-shaped equivalents. Some
+concepts therefore do not map one-to-one.
 
-**Partial:**
+Budget time to open each sheet and check it, and run
+[ERC](ERC-and-Validation) on the converted project before trusting it.
+If the converter mistranslates something, that is a bug in the companion
+tool — report it on the
+[companion's issue tracker](https://github.com/alplabai/signex-kicad-import),
+not the main Signex tracker.
 
-- **Text string substitutions** (`${TITLE}`, `${SHEETNAME}`, etc.) — render correctly in most places, not yet fully supported in arbitrary text objects. Full support lands in v0.8.
-- **Variant management** — KiCad 9 component variants open and preserve, but Signex doesn't yet let you edit the variant set. Variant editing ships in v1.1.
+## Working alongside KiCad
 
-**Not yet supported:**
+You can't, beyond the one-way conversion. Signex writes only `.snx*`
+files; a KiCad-only collaborator cannot open them, and Signex cannot open
+what they send you without another conversion pass. If your team needs to
+share a live design with KiCad users, migrate the whole team together or
+stay on KiCad until you can.
 
-- PCB files (v2.0)
-- Embedded 3D models (v2.3)
-- Simulation data (v4.0)
+Signex's netlist export (`.net`) is a plain, Signex-native net listing —
+it is **not** a KiCad-format netlist and is not an interchange path back
+into KiCad.
 
-## What's different from KiCad
+## Migrating from Altium, OrCAD, or EAGLE
 
-Signex's UI is modelled on Altium Designer, not KiCad's. Same files, different editor. Differences:
+Not supported today, and the old advice to route through KiCad no longer
+works — Signex cannot read what KiCad writes.
 
-- **Altium-style shortcuts** (`W`=Wire, `P`=Component, `Space`=Rotate). KiCad users will need to learn these (both sets work where they don't conflict — e.g. `Ctrl+S` saves in both).
-- **Active Bar** — Signex's floating 14-button toolbar. KiCad doesn't have an equivalent; everything lives in the left toolbar.
-- **Properties panel on the right** — KiCad uses modal dialogs for property editing. Signex uses a persistent panel (the Altium approach), so you can see properties update as you select different objects.
-- **Multi-window by default** (v0.7+) — undock any tab into its own OS window. KiCad works single-window.
-
-## Round-trip test
-
-If you want to verify compatibility on your own project:
-
-1. Open the project in KiCad, save it with no changes, close.
-2. Open it in Signex, save it with no changes, close.
-3. Open it in KiCad again.
-4. `git diff` should show no changes across all three saves.
-
-If there's drift, file an issue with the project attached — we take round-trip regressions seriously.
-
-## Migrating from KiCad
-
-Nothing to migrate. Point Signex at your existing KiCad directory, open the `.kicad_pro`, and keep working. You can go back to KiCad at any time by just opening the file there.
-
-If you'd like to keep both tools in play (Signex for editing, KiCad for some specific workflow), there's nothing preventing that — Signex saves pure KiCad files and KiCad saves pure KiCad files.
-
-## Migrating from Altium
-
-Not directly supported yet. Altium `.SchDoc` and `.PcbDoc` formats are proprietary. Export from Altium to KiCad via one of the community converters, open the result in Signex. A direct Altium importer is on the longer-term roadmap (v4.3).
-
-## Migrating from OrCAD / EAGLE / Fusion 360 ECAD
-
-Go through KiCad — it has importers for all three. Then open the KiCad files in Signex.
-
-## Library compatibility
-
-Signex reads any KiCad symbol library (`.kicad_sym`). This includes:
-
-- KiCad's official libraries (bundled with KiCad, installed in the default library paths)
-- SnapEDA, Ultra Librarian, and other third-party KiCad library exports
-- Custom libraries you've built
-
-The **Libraries** panel (left dock) walks KiCad's library search paths and shows every available library. Signex doesn't maintain a separate library format.
+The [roadmap](Roadmap) plans separate one-way importer companions
+following the same pattern as the KiCad one: `signex-altium-import`
+(`.SchDoc`, `.PcbDoc`, `.SchLib`, `.PcbLib`, `.PrjPcb`) and
+`signex-eagle-import` (`.sch`, `.brd`), each its own repository, licensed
+for its source format, converting one-way to native `.snx*`. These are
+scheduled well beyond the current release — plan around their absence
+rather than waiting for them.
 
 ## Issues
 
-**Opening a project works but some symbols render wrong** — usually a library path issue. Check **Preferences → Libraries** and make sure the symbol's source library is in the search path.
+**Signex won't open my `.kicad_pro` / `.kicad_sch`** — working as
+intended. Convert it first with the companion tool, then open the
+`.snxprj`.
 
-**Save silently corrupts the file** — shouldn't happen, ever. If it does, open an issue with both the before and after files. We treat this as a critical regression.
+**I converted and something looks wrong** — file it against
+[signex-kicad-import](https://github.com/alplabai/signex-kicad-import),
+with the source file attached if you can share it. The converter owns
+every KiCad-side behaviour; the main Signex repository has no KiCad code
+to fix.
+
+**I want my KiCad files back from Signex** — Signex cannot produce them.
+Keep your originals; that is why the converter leaves them intact.
 
 ## See also
 
+- [File Formats](File-Formats) — what the native `.snx*` family is
 - [Installation](Installation) — getting Signex running
 - [Quick Start](Quick-Start) — opening your first project
-- [Roadmap](Roadmap) — what's coming in PCB support
+- [Roadmap](Roadmap) — what's coming

@@ -19,12 +19,21 @@
 - [Annotation](Annotation)
 - [Multi-window Editing](Multi-window-Editing)
 
+### Library
+- [Library](Library)
+- [Symbol Editor](Symbol-Editor)
+
+### Footprints
+- [Footprint Editor](Footprint-Editor)
+- [Sketch Mode](Sketch-Mode)
+
 ### UI & Customization
 - [Themes](Themes)
 - [Docking and Panels](Docking-and-Panels)
 
-### Files & Compatibility
-- [KiCad Compatibility](KiCad-Compatibility)
+### Files & Migration
+- [File Formats](File-Formats)
+- [Migrating from KiCad](KiCad-Compatibility)
 
 ### Project
 - [Roadmap](Roadmap)
